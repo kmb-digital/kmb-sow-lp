@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scheme of Work &amp; Lesson Plan Generator</title>
+<meta name="claude:search" content="A college web app with two generators: one builds a semester scheme of work from a syllabus and the academic calendar, the other turns a chosen scheme of work and a personal timetable into weekly lesson plans that can be finished with an AI chat and copied into OneNote or Word. Dark blue and cream school admin look with a schemes of work library grouped by department.">
+<meta name="description" content="Kolej MARA Banting · Generate schemes of work and weekly lesson plans for every subject.">
+<meta property="og:title" content="KMB Scheme of Work & Lesson Plan Generator">
+<meta property="og:description" content="Generate schemes of work and weekly lesson plans for every subject at Kolej MARA Banting.">
+<meta property="og:image" content="https://kmb-digital.github.io/kmb-sow-lp/og-image.png">
+<meta property="og:url" content="https://kmb-digital.github.io/kmb-sow-lp/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1b3b6f">
+<link rel="icon" href="icons/favicon.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SOW &amp; LP">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f1e7,#10182a);--card:light-dark(#fffdf8,#18233a);--ink:light-dark(#1c2638,#ece6da);--mute:light-dark(#5b6476,#a7aec0);--line:light-dark(#e2dac9,#2b3852);--soft:light-dark(#efe5d1,#202c46);--navy:#1b3b6f;--navy2:#24497f;--amber:#c8862a;--terra:#b5532f;--ok:#2f7d5b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;line-height:1.15;margin:0 0 .4em}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}
+.btn{min-height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;color:inherit}
+.btn.pri{background:var(--navy);color:#fff;border-color:var(--navy)}.btn.amb{background:var(--amber);color:#fff;border-color:var(--amber)}.btn.one{background:#7719AA;border-color:#7719AA;color:#fff}.btn.ghost{background:none}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px;border-radius:10px}
+:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+input,select,textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+textarea{min-height:90px;resize:vertical;line-height:1.45}
+label.f{display:block;font-size:14px;font-weight:600;color:var(--mute);margin:12px 0 4px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+.mute{color:var(--mute)}.sm{font-size:14px}.hint{font-size:13px;color:var(--mute);margin-top:4px}
+.hide{display:none!important}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:0 14px}
+.note{background:var(--soft);border-radius:12px;padding:12px 14px;font-size:14px;margin:12px 0}
+.pill{align-self:flex-start;font-size:12px;font-weight:700;padding:3px 10px;border-radius:99px;background:var(--soft);color:var(--mute);white-space:nowrap}
+.pill.ib{background:#1b3b6f1f;color:var(--navy2)}.pill.fet{background:#b5532f22;color:var(--terra)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mute)}
+.scroll{overflow-x:auto}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:12px 18px;border-radius:12px;z-index:90;max-width:92vw;font-size:15px;box-shadow:0 10px 30px #0004}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+#login{min-height:100vh;display:grid;place-items:center;padding:24px 16px;background:var(--navy) radial-gradient(circle at 80% 10%,#2c5aa0 0,transparent 55%)}
+#login .card{width:100%;max-width:430px;padding:30px 26px;text-align:center}
+#login img{width:86px}
+#login h1{font-size:28px;margin:10px 0 4px}
+#login form{text-align:left;margin-top:14px}
+#login .err{color:var(--terra);font-size:14px;min-height:20px;margin-top:8px}
+#login .demo{font-size:13px;color:var(--terra);font-weight:600;margin-top:14px}
+</style>
+<section id="login">
+ <div class="card">
+  <img src="https://kmb-digital.github.io/assets/logo-kmb-256.png" alt="Logo Kolej MARA Banting">
+  <h1>Scheme of Work &amp; Lesson Plan Generator</h1>
+  <p class="mute sm" style="margin:0">Kolej MARA Banting</p>
+  <form id="lf" autocomplete="on">
+   <label class="f" for="lg">Staff number</label>
+   <input id="lg" inputmode="numeric" autocomplete="username" placeholder="e.g. 100234" required>
+   <div id="pinbox"><label class="f" for="lp">PIN</label><input id="lp" type="password" inputmode="numeric" autocomplete="current-password" placeholder="Your PIN"></div>
+   <div id="newpin" class="hide"><p class="note" style="margin:12px 0 0" id="hello"></p>
+    <label class="f" for="np1">Create a PIN (4 to 6 digits)</label><input id="np1" type="password" inputmode="numeric" autocomplete="new-password">
+    <label class="f" for="np2">Type it again</label><input id="np2" type="password" inputmode="numeric" autocomplete="new-password"></div>
+   <div class="err" id="lerr"></div>
+   <button class="btn pri" id="lbtn" style="width:100%">Sign in</button>
+  </form>
+  <p class="demo hide" id="demonote">Preview with sample data · staff numbers 100234 (Digital Society, admin), 100611 (Business Management), 100642 (Economics). First sign-in asks you to create a PIN.</p>
+ </div>
+</section>
+
+<style>
+#app header{background:var(--navy);color:#fff;position:sticky;top:0;z-index:20}
+#app header .wrap{display:flex;align-items:center;gap:12px;min-height:64px;flex-wrap:wrap}
+#app header img{width:38px}
+#app header .brand{font-family:Georgia,serif;font-size:19px;font-weight:700;flex:none;color:#fff;text-decoration:none}
+#nav{display:flex;gap:4px;flex:1;margin-left:10px;overflow-x:auto}
+#nav a{flex:none;color:#ffffffb8;text-decoration:none;font-weight:600;padding:8px 14px;border-radius:99px;min-height:40px;display:flex;align-items:center}
+#nav a.on{background:#ffffff24;color:#fff}
+#app header .who{font-size:13px;opacity:.85;text-align:right;line-height:1.3}
+#app header .out{background:none;border:1px solid #ffffff55;color:#fff;border-radius:10px;min-height:36px;padding:0 12px;font-size:14px}
+@media(max-width:760px){#nav{order:3;flex-basis:100%;margin:0 0 8px}#app header .who{display:none}#app header .brand{flex:1}}
+main{padding:24px 0 48px}main.flush{padding-top:0}
+.crumb{display:inline-flex;align-items:center;min-height:44px;color:var(--mute);text-decoration:none;font-weight:600;margin-bottom:6px}
+.ptitle{display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin-bottom:16px}.ptitle h2{font-size:clamp(26px,3.6vw,38px);margin:0;flex:1 1 300px}
+</style>
+<div id="app" class="hide">
+ <header><div class="wrap">
+  <img src="https://kmb-digital.github.io/assets/logo-kmb-256.png" alt="">
+  <a class="brand" href="#home" data-go="home">SOW &amp; LP Generator</a>
+  <nav id="nav" aria-label="Main"></nav>
+  <div class="who" id="who"></div>
+  <button class="out" id="out">Sign out</button>
+ </div></header>
+ <main><div class="wrap" id="view"></div></main>
+</div>
+
+<style>
+.hero{background:var(--navy) radial-gradient(circle at 85% 0%,#2f5f9f 0,transparent 50%);color:#f6f1e7;margin:0 calc(50% - 50vw);padding:40px calc(50vw - 50%) 46px}
+.hero h1{font-size:clamp(34px,5vw,54px);line-height:1.04;color:#fff;margin:0 0 10px;max-width:24ch}
+.hero .lead{color:#f6f1e7d0;max-width:60ch;margin:0 0 26px;font-size:17px}
+.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+@media(max-width:860px){.duo{grid-template-columns:minmax(0,1fr)}}
+.feat{background:var(--card);color:var(--ink);border-radius:20px;padding:22px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px 18px;box-shadow:0 20px 44px #0003;text-align:left;border:0}
+.feat svg{width:84px;height:84px}
+.feat h2{font-size:26px;margin:2px 0 4px}
+.feat p{margin:0;color:var(--mute);font-size:15px}
+.feat ol{grid-column:1/-1;margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.feat li{background:var(--soft);border-radius:12px;padding:10px;font-size:13px;line-height:1.3}
+.feat li b{display:block;font-size:14px}
+@media(max-width:480px){.feat ol{grid-template-columns:minmax(0,1fr)}.feat svg{width:60px;height:60px}}
+.feat .cta{grid-column:1/-1;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.feat .who2{font-size:13px;color:var(--mute)}
+.sec{margin-top:34px}.sec>h2{font-size:28px}
+.sechead{display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin-bottom:12px}.sechead h2{flex:1;margin:0;font-size:28px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{border:1.5px solid var(--line);background:var(--card);border-radius:12px;padding:8px 14px;min-height:44px;font-weight:600;text-align:left;line-height:1.2}
+.chip small{display:block;font-weight:500;color:var(--mute);font-size:12px}
+.chip.on{border-color:var(--navy);background:var(--navy);color:#fff}.chip.on small{color:#ffffffb8}
+.unit{margin-top:20px}.unit h3{font-size:19px;display:flex;gap:8px;align-items:center}
+.sows{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:12px}
+.sowc{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:6px}
+.sowc b.t{font-family:Georgia,serif;font-size:18px;line-height:1.2}
+.sowc .meta{font-size:13px;color:var(--mute)}
+.sowc .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:8px}
+.empty{border:2px dashed var(--line);border-radius:16px;padding:22px;text-align:center;color:var(--mute)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+.list a{display:flex;justify-content:space-between;gap:10px;padding:11px 2px;border-bottom:1px solid var(--line);color:inherit;text-decoration:none;font-size:14px}
+</style>
+
+<style>
+.steps{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px}
+.steps button{border:1.5px solid var(--line);background:var(--card);border-radius:99px;padding:6px 14px 6px 6px;min-height:44px;display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px}
+.steps button i{font-style:normal;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--soft);font-size:13px}
+.steps button.on{border-color:var(--navy)}.steps button.on i{background:var(--navy);color:#fff}
+.steps button.done i{background:var(--ok);color:#fff}
+.navrow{display:flex;justify-content:space-between;gap:10px;margin-top:20px;flex-wrap:wrap}
+.ai{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+@media(max-width:480px){.ai{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ai a{min-height:52px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);font-weight:700;font-size:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--ink);text-decoration:none}
+.ai a small{font-weight:500;font-size:11px;color:var(--mute)}
+.ai a.on{border-color:var(--navy);background:var(--card)}
+.bar{height:8px;background:var(--soft);border-radius:9px;margin-top:8px;overflow:hidden}.bar i{display:block;height:8px;border-radius:9px;background:var(--amber)}
+.bar.over i{background:var(--terra)}
+.semc{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px;margin-bottom:14px}
+.special td{background:var(--soft);font-weight:600}
+</style>
+
+<style>
+.ed{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,360px);gap:18px;align-items:start}
+@media(max-width:960px){.ed{grid-template-columns:minmax(0,1fr)}}
+.ed .card{margin-bottom:14px}.ed h3{font-size:19px}
+.side{position:sticky;top:80px}
+@media(max-width:960px){.side{position:static}}
+.auto{font-size:12px;font-weight:700;color:var(--ok);margin-left:6px}
+.sess{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.sess label{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:14px;min-height:44px}
+.cbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:2px 12px}
+.cbs label{display:flex;gap:10px;align-items:flex-start;font-size:15px;padding:6px 0}
+.cbs input,.sess input{width:20px;height:20px;flex:none;margin-top:2px;accent-color:var(--navy)}
+.edtop{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px}.edtop h2{flex:1 1 320px;font-size:clamp(24px,3.4vw,34px);margin:0}
+.edtop .acts{display:flex;gap:8px;flex-wrap:wrap}
+.paper{background:#fff;color:#111;border-radius:6px;padding:20px 18px;font:11px/1.35 Arial,Helvetica,sans-serif}
+.paper td{color:#111}
+.prevbox{max-height:520px;overflow:auto;border:1px solid var(--line);border-radius:10px;margin-top:10px}
+.modal{position:fixed;inset:0;background:#000a;z-index:80;display:grid;place-items:start center;overflow:auto;padding:24px 12px}
+.modal .paper{width:min(840px,100%);font-size:12.5px}
+.modal .mbar{width:min(840px,100%);display:flex;justify-content:flex-end;gap:8px;margin-bottom:10px;flex-wrap:wrap;align-items:center}
+.gen{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.9fr);gap:20px;align-items:start}
+@media(max-width:900px){.gen{grid-template-columns:minmax(0,1fr)}.gen .paperwrap{display:none}}
+.wks{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}
+.wks .chip{flex:none;scroll-snap-align:start;min-width:100px}
+.wkrow{display:flex;gap:8px;align-items:center}.wkrow .wks{flex:1}
+.wkrow>button{flex:none;width:44px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+.sum{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}.sum .t{font-family:Georgia,serif;font-size:21px;line-height:1.2;margin:0 0 4px}
+.sum ul{margin:8px 0 0;padding-left:18px;font-size:14px;color:var(--mute)}
+.go{width:100%;min-height:54px;font-size:17px;margin-top:16px}
+.sowpick{display:grid;gap:10px}
+.sowpick button{text-align:left;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:14px;display:flex;justify-content:space-between;gap:10px;align-items:center}
+.sowpick button.on{border-color:var(--navy);box-shadow:0 0 0 2px #1b3b6f33}
+</style>
+
+<style>
+footer{text-align:center;padding:28px 16px 36px;border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
+footer img{width:44px;display:block;margin:0 auto 6px}footer b{color:var(--ink)}
+#printv{display:none}
+@media print{body>*:not(#printv){display:none!important}#printv{display:block}}
+</style>
+<footer>
+ <img src="https://kmb-digital.github.io/assets/logo-kmb-256.png" alt="Logo Kolej MARA Banting">
+ Developed by<br><b>Digitalization in Teaching &amp; Learning Unit</b>
+ <div><button class="btn sm hide" id="inst" style="margin-top:12px">Install on home screen</button><div class="hint hide" id="iosTip">On iPhone: tap Share, then Add to Home Screen.</div></div>
+</footer>
+<div id="printv"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+{
+/* ================= CONFIG ================= */
+const API_URL = ''; // paste the Apps Script web app URL (ends with /exec). Empty = preview mode with sample data.
+const TPL = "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";
+const LOGO = document.querySelector('#login img').src;
+const DEMO = !/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec/.test(API_URL);
+
+/* ================= UTILS ================= */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const lines = s => String(s || '').split('\n').map(t => t.trim()).filter(Boolean);
+const clean = s => String(s ?? '').replace(/\s+/g, ' ').trim();
+const LS = {get(k,d){try{const v=localStorage.getItem('sowlp.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('sowlp.'+k,JSON.stringify(v))}catch(e){}}};
+const toast = (m, ms=2800) => {document.querySelectorAll('.toast').forEach(x=>x.remove());const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.append(t);setTimeout(()=>t.remove(),ms)};
+const MON = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const isoD = s => {const [y,m,d]=String(s).slice(0,10).split('-').map(Number);return new Date(y,m-1,d)};
+const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const addD = (s,n) => {const d=isoD(s);d.setDate(d.getDate()+n);return iso(d)};
+const fmtD = d => `${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}`;
+const shortD = s => {const d=isoD(s);return `${d.getDate()} ${MON[d.getMonth()].slice(0,3)}`};
+const wkDates = w => `${shortD(w.mula)} – ${shortD(addD(w.mula,4))}`;
+function t12(t){let [h,m]=t.split(':').map(Number);const ap=h>=12?'PM':'AM';h=h%12||12;return {s:`${h}.${String(m).padStart(2,'0')}`,ap}}
+function fmtT(s,e){const a=t12(s),b=t12(e);return a.ap===b.ap?`${a.s}-${b.s} ${b.ap}`:`${a.s} ${a.ap}-${b.s} ${b.ap}`}
+const fileWord = s => String(s).split(':')[0].replace(/\b(SL|HL)\b(\s+AND\s+(SL|HL)\b)?/gi,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().split(' ').filter(Boolean).map(w=>w[0].toUpperCase()+w.slice(1)).join('');
+const DEPTS = ['LANGUAGE DEPARTMENT','MATHEMATICS','SCIENCE','SOCIAL SCIENCES','MANAGEMENT DEPARTMENT'];
+const DAYS = ['','Monday','Tuesday','Wednesday','Thursday','Friday'];
+
+/* ================= AI TOOLS (links only, no API) ================= */
+const AIT = [['claude','Claude','https://claude.ai/new'],['chatgpt','ChatGPT','https://chatgpt.com/'],['gemini','Gemini','https://gemini.google.com/app'],['copilot','Copilot','https://copilot.microsoft.com/']];
+let aiPick = LS.get('ai','claude');
+function aiButtons(id){return `<div class="ai" data-aigroup="${id}">${AIT.map(([k,n,u])=>`<a href="${u}" target="_blank" rel="noopener" data-ai="${k}" class="${k===aiPick?'on':''}">${n}<small>copy &amp; open</small></a>`).join('')}</div>`}
+async function sendToAI(key, text){
+  aiPick=key; LS.set('ai',key);
+  const t=AIT.find(a=>a[0]===key);
+  try{await navigator.clipboard.writeText(text);toast(`Prompt copied. Paste it into ${t[1]} (Ctrl+V), then bring the reply back here.`,4500)}
+  catch(e){showText('Copy this prompt into '+t[1],text)}
+}
+function bindAI(root, getText){root.querySelectorAll('[data-ai]').forEach(b=>b.addEventListener('click',()=>{root.querySelectorAll('[data-ai]').forEach(x=>x.classList.toggle('on',x===b));sendToAI(b.dataset.ai,getText())}))}
+function showText(title,text){const m=document.createElement('div');m.className='modal';m.innerHTML=`<div class="card" style="width:min(760px,100%)"><h3>${esc(title)}</h3><textarea style="min-height:55vh"></textarea><div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn pri" data-x>Close</button></div></div>`;m.querySelector('textarea').value=text;m.onclick=e=>{if(e.target===m||e.target.hasAttribute('data-x'))m.remove()};document.body.append(m);m.querySelector('textarea').select()}
+function parsePasted(txt){
+  const ls=String(txt).split('\n').map(l=>l.trim()).filter(Boolean);
+  let rows;
+  if(ls.filter(l=>l.startsWith('|')).length>1) rows=ls.filter(l=>l.startsWith('|')&&!/^\|[\s:|-]+\|?$/.test(l)).map(l=>l.replace(/^\||\|$/g,'').split('|').map(clean));
+  else{const sep=ls[0]&&ls[0].includes('\t')?'\t':',';rows=ls.map(l=>{const o=[];let cur='',q=false;for(const ch of l){if(ch==='"')q=!q;else if(ch===sep&&!q){o.push(cur);cur=''}else cur+=ch}o.push(cur);return o.map(clean)})}
+  rows=rows.map(r=>r.map(c=>c.replace(/\*\*/g,''))).filter(r=>r.some(Boolean));
+  return rows.length>=2?rows:null;
+}
+
+/* ================= KMB CALENDAR → TERMS ================= */
+const SPECIAL=/break|cuti|action week|independent|peperiksaan|exam|study leave|revision week/i;
+function terms(cal){
+  const W=[...(cal.minggu||[])].filter(w=>w.mula&&/^\d+$/.test(String(w.minggu))).sort((a,b)=>a.mula.localeCompare(b.mula));
+  if(!W.length) return [];
+  const starts=W.filter(w=>String(w.minggu)==='1').map(w=>w.mula), out=[];
+  starts.forEach((st,ti)=>{
+    const end=ti+1<starts.length?starts[ti+1]:addD(W[W.length-1].mula,35), wk=[]; let last=st;
+    for(let mon=st;mon<end;mon=addD(mon,7)){
+      const fri=addD(mon,4), num=W.find(w=>w.mula===mon), ev=(cal.acara||[]).filter(a=>a.mula<=fri&&(a.tamat||a.mula)>=mon);
+      if(num){last=mon;wk.push({mula:mon,week:+num.minggu,rot:num.putaran||'',remark:ev.filter(a=>a.kat==='cuti'&&!SPECIAL.test(a.tajuk)).map(a=>`${a.tajuk} (${shortD(a.mula)})`).join('; ')})}
+      else{const sp=ev.find(a=>SPECIAL.test(a.tajuk));if(sp&&mon<=addD(last,42)) wk.push({mula:mon,special:sp.tajuk})}
+    }
+    while(wk.length&&!wk[wk.length-1].week&&!wk[wk.length-1].special) wk.pop();
+    if(!wk.length) return;
+    const a=isoD(st), b=isoD(wk[wk.length-1].mula);
+    out.push({id:st,label:`${MON[a.getMonth()].slice(0,3)}–${MON[b.getMonth()].slice(0,3)} ${a.getFullYear()}`,weeks:wk,teach:wk.filter(w=>w.week).length});
+  });
+  return out;
+}
+const semFor=(termId,year)=>String(year*2-(isoD(termId).getMonth()<5?0:1));
+
+/* ================= IB LESSON PLAN MODEL ================= */
+const CB = [
+ ['T','1. Approaches to Teaching Strategies (ATL)',[['inquiry','Based on inquiry'],['conceptual','Focused on conceptual understanding'],['context','Developed in local & global context'],['teamwork','Focused on effective teamwork & collaboration'],['differentiated','Differentiated to meet the needs of all learners'],['assessment','Informed by formative & summative assessment']]],
+ ['L','2. Approaches to Learning Skills (ATL)',[['thinking','Thinking'],['social','Social'],['communication','Communication'],['selfmgmt','Self-management'],['research','Research'],['intl','International-mindedness'],['metacog','Metacognitive']]],
+ ['P','3. Learning Process',[['lecture','Lecture'],['socratic','Socratic Seminar'],['smallgroup','Small group/pair work'],['ppt','PowerPoint lecture/notes'],['indivpres','Individual presentations'],['grouppres','Group presentations'],['studentlead','Student lecture/leading'],['interdisc','Interdisciplinary learning'],['other','Other/s']]],
+ ['K','4. TOK Connections',[['personal','Personal and shared knowledge'],['core12','12 Core Concepts'],['aok','Areas of knowledge'],['framework','TOK Framework: Scope, Methodology, Perspective, Ethics']]],
+ ['C','5. CAS Connections',[['creativity','Creativity'],['activity','Activity'],['service','Service']]],
+ ['G','6. Language and Learning',[['activating','Activating background knowledge'],['scaffolding','Scaffolding for new learning'],['acquisition','Acquisition of new learning through practice'],['proficiency','Demonstrating proficiency']]],
+ ['B','7. IB Learner Profile',[['inquirers','Inquirers'],['thinkers','Thinkers'],['principled','Principled'],['caring','Caring'],['balanced','Balanced'],['knowledgeable','Knowledgeable'],['communicators','Communicators'],['openminded','Open-minded'],['risktakers','Risk-takers'],['reflective','Reflective']]]
+];
+const KEYS = CB.flatMap(g=>g[2].map(o=>o[0]));
+const LABEL = Object.fromEntries(CB.flatMap(g=>g[2]));
+const TEXT = [['prior',''],['eu',''],['d1','- '],['d2','- '],['d3','- '],['tok',''],['cas',''],['lang','- '],['res','- '],['afl','- '],['worked',''],['action','- ']];
+function suggest(p){
+  const txt=(p.topic+' '+p.subtopic+' '+p.tlo.join(' ')).toLowerCase(), has=w=>w.some(x=>txt.includes(x));
+  const t={inquiry:1,conceptual:1,assessment:1,thinking:1,communication:1,activating:1,scaffolding:1,acquisition:1,inquirers:1,thinkers:1,knowledgeable:1,lecture:1,ppt:1,personal:1};
+  if(has(['research','investigat','compare'])) Object.assign(t,{research:1,selfmgmt:1});
+  if(has(['present','share','sharing'])) Object.assign(t,{indivpres:1,communicators:1,proficiency:1});
+  if(has(['group','pair','discuss','debate'])) Object.assign(t,{smallgroup:1,social:1,teamwork:1});
+  if(has(['ethic','dilemma','fair','bias','privacy','accountab'])) Object.assign(t,{framework:1,principled:1,openminded:1});
+  if(has(['global','countr','culture','international','context'])) Object.assign(t,{context:1,intl:1});
+  if(has(['inquiry','internal assessment','survey'])) Object.assign(t,{research:1,selfmgmt:1,reflective:1,metacog:1,risktakers:1});
+  if(has(['reflect','exam','revision','paper'])) Object.assign(t,{reflective:1,metacog:1});
+  if(p.size&&p.size<=6) t.differentiated=1;
+  return Object.fromEntries(KEYS.map(k=>[k,!!t[k]]));
+}
+const SEC=[['TOPIC_LEARNING_OUTCOMES','tlo'],['PRIOR_KNOWLEDGE','prior'],['ESSENTIAL_UNDERSTANDINGS','eu'],['TEACHING_DETAILS','d1'],['LEARNING_DETAILS','d2'],['LEARNING_PROCESS_DETAILS','d3'],['TOK_NOTE','tok'],['CAS_NOTE','cas'],['LANGUAGE_DETAILS','lang'],['RESOURCES','res'],['ASSESSMENT_FOR_LEARNING','afl'],['TICKS','ticks']];
+function lpPrompt(p){
+  return `You are helping a lecturer at Kolej MARA Banting (an IB Diploma Programme college in Malaysia) complete a weekly lesson plan.
+
+Subject: ${p.subject}
+Class: ${p.cls} (${p.size||'?'} students)
+Week ${p.week}, Semester ${p.semester}
+Sessions this week: ${p.sessions.map(s=>s.date+', '+s.time).join('; ')||'not set'}
+Topic: ${p.topic}
+Sub-topic: ${p.subtopic}
+Course learning outcomes:
+${p.clo.map((x,i)=>`${i+1}. ${x}`).join('\n')||'-'}
+Topic learning outcomes:
+${p.tlo.length?p.tlo.map((x,i)=>`${i+1}. ${x}`).join('\n'):'(none yet: write three in TOPIC_LEARNING_OUTCOMES)'}
+
+Write the lesson plan content in British English, suited to the class size, with active, student-centred activities. In LEARNING_PROCESS_DETAILS plan each session separately (Lesson 1, Lesson 2...).
+
+Reply ONLY in this exact format. Keep each heading exactly as written, then one item per line starting with "- ":
+
+TOPIC_LEARNING_OUTCOMES: (if outcomes are given above, repeat them unchanged)
+PRIOR_KNOWLEDGE:
+ESSENTIAL_UNDERSTANDINGS:
+TEACHING_DETAILS:
+LEARNING_DETAILS:
+LEARNING_PROCESS_DETAILS:
+TOK_NOTE:
+CAS_NOTE:
+LANGUAGE_DETAILS:
+RESOURCES:
+ASSESSMENT_FOR_LEARNING:
+TICKS:
+
+For TICKS, list on one line, separated by commas, only the options that apply, copied exactly from this list:
+${KEYS.map(k=>LABEL[k]).join(', ')}`;
+}
+function parseAI(txt,p){
+  const out={};let cur=null;
+  for(const raw of String(txt).split('\n')){
+    const l=raw.replace(/[*#`]/g,'').trim();if(!l)continue;
+    const m=l.match(/^([A-Z_]{3,})\s*:\s*(.*)$/);
+    if(m&&SEC.some(s=>s[0]===m[1])){cur=m[1];out[cur]=[];const rest=m[2].replace(/^\(.*?\)\s*/,'');if(rest)out[cur].push(rest);continue}
+    if(cur) out[cur].push(l.replace(/^([-•–]|\d+[.)])\s*/,''));
+  }
+  let n=0;
+  for(const [h,k] of SEC){if(!out[h]||!out[h].length)continue;n++;
+    if(k==='ticks'){const pick=out[h].join(',').toLowerCase().split(',').map(s=>s.trim().replace(/\.$/,''));for(const key of KEYS)p.ticks[key]=pick.includes(LABEL[key].toLowerCase())}
+    else if(k==='tlo') p.tlo=out[h];
+    else p[k]=out[h].join('\n');
+  }
+  return n;
+}
+
+/* ================= DOCX: lesson plan (official KMB template) ================= */
+function planData(p){
+  const pre=Object.fromEntries(TEXT);
+  const L={clo:p.clo.map((x,i)=>`${i+1}. ${x}`),tlo:p.tlo.map((x,i)=>`${i+1}. ${x}`),refs:p.refs.map((x,i)=>`${i+1}. ${x}`),
+    dlab:p.sessions.flatMap(()=>['Date:','Time:']),dval:p.sessions.flatMap(x=>[x.date,x.time])};
+  for(const [k] of TEXT) L[k]=lines(p[k]).map(x=>pre[k]+x);
+  const S={SUBJECT:p.subject,TOPIC:p.topic,SEMESTER:p.semester,SUBTOPIC:p.subtopic,WEEK:p.week,CLASS:p.cls,PREPDATE:p.prepDate,PREPNAME:p.prepName,PREPPOST:p.prepPost,HODNAME:p.hodName||'',HODPOST:p.hodPost||'Head of Department'};
+  return {L,S};
+}
+async function buildDocx(p){
+  const {L,S}=planData(p), x0=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const zip=await JSZip.loadAsync(TPL,{base64:true});
+  let x=await zip.file('word/document.xml').async('string');
+  for(const [k,v] of Object.entries(S)) x=x.split(`[[${k}]]`).join(x0(v));
+  x=x.replace(/<w:p[ >](?:(?!<\/w:p>).)*?\[\[LIST:(\w+)\]\](?:(?!<\/w:p>).)*<\/w:p>/gs,(m,k)=>{const it=L[k]||[],mk=`[[LIST:${k}]]`;return it.length?it.map(t=>m.split(mk).join(x0(t))).join(''):m.split(mk).join('')});
+  let i=0;
+  x=x.replace(/<w:sdt>(?:(?!<\/w:sdt>).)*?<w14:checkbox>(?:(?!<\/w:sdt>).)*<\/w:sdt>/gs,m=>{const on=p.ticks[KEYS[i++]];return m.replace(/<w14:checked w14:val="[01]"\/>/,`<w14:checked w14:val="${on?1:0}"/>`).replace(/>[☐☑]</,on?'>☑<':'>☐<')});
+  zip.file('word/document.xml',x);
+  return zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+}
+let dlCap=null;
+try{if(window.claude&&claude.use) claude.use('downloads').then(d=>{dlCap=d}).catch(()=>{})}catch(e){}
+async function saveBlob(blob,name){
+  if(dlCap){try{await dlCap.save({filename:name,data:blob});toast('Word file saved.')}catch(e){toast(e&&e.code==='declined'?'Download cancelled.':'The file could not be saved here.')}return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+}
+const lpFile=p=>`LP_S${p.semester}_W${p.week}${p.part?'b':''}_${fileWord(p.subject)}_${p.cls}.docx`;
+
+/* paper view of a plan: preview, print and Copy for OneNote */
+function planHTML(p,o={}){
+  const {L,S}=planData(p), B='border:1px solid #000;padding:4px 6px;vertical-align:top;text-align:left;color:#111;', T='border-collapse:collapse;width:100%;margin:0 0 6px;font-family:Arial,sans-serif;font-size:10pt;';
+  const td=(h,a='')=>`<td style="${B}" ${a}>${h}</td>`, li=a=>a.map(x=>`<div>${esc(x)}</div>`).join('');
+  const cb=g=>CB.find(c=>c[0]===g)[2].map(([k,l])=>`<div>${p.ticks[k]?'☑':'☐'} ${esc(l)}</div>`).join('');
+  const head=`<div style="text-align:center;font-family:Arial,sans-serif;font-size:10pt;margin-bottom:6px;color:#111">BAHAGIAN PENDIDIKAN TINGGI MARA<br><img src="${LOGO}" alt="" width="56" style="width:56px;margin:4px auto;display:block"><b>LESSON PLAN</b><br><b>KOLEJ MARA BANTING</b></div>`;
+  const top=`<table style="${T}"><tr>${td('<b>Course/Subject:</b>')}${td(esc(S.SUBJECT),'colspan="3"')}</tr><tr>${td('<b>Topic:</b>')}${td('<b>'+esc(S.TOPIC)+'</b>')}${td('<b>Semester:</b>')}${td(esc(S.SEMESTER))}</tr>
+   <tr>${td('<b>Sub-topic:</b>')}${td('<b>'+esc(S.SUBTOPIC)+'</b>')}${td(`<b>Week:</b> ${esc(S.WEEK)}<br><b>Class:</b> ${esc(S.CLASS)}`)}${td(p.sessions.map(x=>`<b>Date:</b> ${esc(x.date)}<br><b>Time:</b> ${esc(x.time)}`).join('<br>')||'—')}</tr></table>
+   <table style="${T}"><tr>${td('<b>Course Learning Outcome(s) (CLO):</b><div>Upon completing this course, students should be able to:</div>'+li(L.clo))}</tr><tr>${td('<b>Topic Learning Outcome(s)/ Transfer Goal(s):</b><div><i>At the end of the lesson, students should be able to:</i></div>'+li(L.tlo))}</tr>`;
+  if(o.short) return head+top+`</table><div style="text-align:center;padding:10px;color:#888">Prior knowledge · ATL · Learning process · TOK · CAS · Learner profile · Assessment · Reflection</div>`;
+  return head+top+`<tr>${td('<b>Discovery of Prior Knowledge:</b>'+li(L.prior))}</tr><tr>${td('<b><i>Teaching and Learning</i></b>')}</tr><tr>${td('<b>Essential Understandings (Key Content/ Skills/ Concepts):</b>'+li(L.eu))}</tr></table>
+   <table style="${T}"><tr>${td('<b>1. Approaches to Teaching Strategies (ATL)</b>'+cb('T'),'width="50%"')}${td('<b>2. Approaches to Learning Skills (ATL)</b>'+cb('L'))}</tr><tr>${td('<b>Details:</b>'+li(L.d1))}${td('<b>Details:</b>'+li(L.d2))}</tr>
+   <tr>${td('<b>3. Learning Process:</b>'+cb('P'))}${td('<b>Details:</b>'+li(L.d3))}</tr><tr>${td('<b>4. TOK Connections:</b>'+cb('K')+li(L.tok))}${td('<b>5. CAS Connections:</b>'+cb('C')+li(L.cas))}</tr>
+   <tr>${td('<b>6. Language and Learning:</b>'+cb('G')+li(L.lang))}${td('<b>7. IB Learner Profile:</b>'+cb('B'))}</tr></table>
+   <table style="${T}"><tr>${td('<b>References:</b>'+li(L.refs),'width="50%"')}${td('<b>Resources:</b>'+li(L.res))}</tr></table>
+   <table style="${T}"><tr>${td('<b>Assessment for Learning:</b>'+li(L.afl))}</tr></table>
+   <table style="${T}"><tr>${td('<b><i>REFLECTION</i></b>','colspan="2"')}</tr><tr>${td('<b>What worked well/ What didn\'t work well:</b>'+li(L.worked),'width="50%"')}${td('<b>Action Plan:</b> <i>(Notes/Changes/Suggestions)</i>'+li(L.action))}</tr>
+   <tr>${td(`<b>Prepared by:</b><br><br><b>Date:</b> ${esc(S.PREPDATE)}<br><b>${esc(S.PREPNAME)}</b><br>${esc(S.PREPPOST)}`)}${td(`<b>Checked by Head of Department:</b><br><br><b>Date:</b><br><b>${esc(S.HODNAME)}</b><br>${esc(S.HODPOST)}<br>Kolej MARA Banting`)}</tr></table>`;
+}
+function fullPreview(p){
+  const m=document.createElement('div');m.className='modal';
+  m.innerHTML=`<div class="mbar"><button class="btn one" data-x="one">Copy for OneNote</button><button class="btn" data-x="close">Close</button></div><div class="paper">${planHTML(p)}</div>`;
+  m.onclick=e=>{const x=e.target.dataset.x;if(e.target===m||x==='close')m.remove();if(x==='one')copyOneNote(p)};document.body.append(m);
+}
+async function copyOneNote(p){
+  const html=`<div style="font-family:Arial,sans-serif;font-size:10pt">${planHTML(p)}</div>`;
+  const tmp=document.createElement('div');tmp.innerHTML=html;
+  try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([tmp.innerText],{type:'text/plain'})})]);toast('Copied. In OneNote, open the page for this week and paste (Ctrl+V).',4200)}
+  catch(e){const m=document.createElement('div');m.className='modal';m.innerHTML=`<div class="mbar"><span style="color:#fff;flex:1;font-size:14px">Click inside the plan, press Ctrl+A then Ctrl+C, and paste into OneNote.</span><button class="btn" data-x="close">Close</button></div><div class="paper" contenteditable="true">${html}</div>`;m.onclick=ev=>{if(ev.target===m||ev.target.dataset.x==='close')m.remove()};document.body.append(m)}
+}
+
+/* ================= DOCX: scheme of work (landscape) ================= */
+async function sowDocx(sow,subj){
+  const x=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const run=(t,o={})=>`<w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/>${o.b?'<w:b/>':''}<w:sz w:val="${o.sz||18}"/></w:rPr><w:t xml:space="preserve">${x(t)}</w:t></w:r>`;
+  const par=(t,o={})=>`<w:p><w:pPr><w:spacing w:after="${o.after??40}"/>${o.c?'<w:jc w:val="center"/>':''}</w:pPr>${run(t,o)}</w:p>`;
+  const W=[900,1700,2600,4300,5900];
+  const cell=(c,w,o={})=>`<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${o.span?`<w:gridSpan w:val="${o.span}"/>`:''}${o.fill?`<w:shd w:val="clear" w:color="auto" w:fill="${o.fill}"/>`:''}</w:tcPr>${c}</w:tc>`;
+  const multi=a=>a.length?a.map(t=>par(t)).join(''):par('');
+  const hdr=`<w:tr><w:trPr><w:tblHeader/><w:cantSplit/></w:trPr>${['Week','Dates','Topic','Sub-topic / Content','Topic Learning Outcomes'].map((h,i)=>cell(par(h,{b:1}),W[i],{fill:'D9E2F3'})).join('')}</w:tr>`;
+  const body=sow.rows.map(r=>r.special?`<w:tr><w:trPr><w:cantSplit/></w:trPr>${cell(par('—'),W[0],{fill:'F2F2F2'})}${cell(par(wkDates(r)),W[1],{fill:'F2F2F2'})}${cell(par(r.special,{b:1}),W[2]+W[3]+W[4],{span:3,fill:'F2F2F2'})}</w:tr>`:
+    `<w:tr><w:trPr><w:cantSplit/></w:trPr>${cell(par(String(r.week)),W[0])}${cell(par(wkDates(r))+(r.remark?par(r.remark,{sz:16}):''),W[1])}${cell(par(r.topic,{b:1}),W[2])}${cell(multi(String(r.sub).split(';').map(s=>s.trim()).filter(Boolean)),W[3])}${cell(multi((r.tlo||[]).map((t,i)=>`${i+1}. ${t}`)),W[4])}</w:tr>`).join('');
+  const brd=['top','left','bottom','right','insideH','insideV'].map(b=>`<w:${b} w:val="single" w:sz="4" w:space="0" w:color="000000"/>`).join('');
+  const doc=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>
+  ${par('BAHAGIAN PENDIDIKAN TINGGI MARA',{c:1,sz:20})}${par('KOLEJ MARA BANTING',{c:1,b:1,sz:24})}${par('SCHEME OF WORK',{c:1,b:1,sz:28,after:160})}
+  ${par(`Course/Subject: ${sow.subject}    Programme: ${sow.programme}`,{b:1,sz:20})}${par(`Department: ${sow.department}    Unit: ${sow.unit}`,{sz:20})}${par(`Year ${sow.year} · Semester ${sow.semester}${sow.batch?' · Batch '+sow.batch:''} · Term ${sow.termLabel}`,{sz:20})}
+  ${par('Course Learning Outcomes:',{b:1,sz:20,after:20})}${((subj||{}).clo||[]).map((c,i)=>par(`${i+1}. ${c}`)).join('')}${par('',{after:80})}
+  <w:tbl><w:tblPr><w:tblW w:w="${W.reduce((a,b)=>a+b)}" w:type="dxa"/><w:tblBorders>${brd}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="80" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${W.map(w=>`<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>${hdr}${body}</w:tbl>
+  ${par('',{after:200})}${par(`Prepared by: ${sow.coordinatorName||''}`,{b:1,sz:20})}${par(`Subject Coordinator, Year ${sow.year}`)}${par(`Date: ${fmtD(new Date())}`,{after:200})}${par('Checked by Head of Department:',{b:1,sz:20})}${par((subj||{}).hodName||'')}${par((subj||{}).hodPost||'')}
+  <w:sectPr><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/><w:pgMar w:top="900" w:right="900" w:bottom="900" w:left="900" w:header="500" w:footer="500" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+  const zip=new JSZip();
+  zip.file('[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
+  zip.file('_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
+  zip.file('word/document.xml',doc);
+  saveBlob(await zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'}),`SOW_Y${sow.year}_Sem${sow.semester}_${fileWord(sow.subject)}_${String(sow.termLabel).replace(/[^A-Za-z0-9]+/g,'')}.docx`);
+}
+
+/* ================= SOW GENERATION ================= */
+function buildRows(topics,sem,term,oldRows){
+  const queue=[];
+  topics.filter(t=>t.sem===sem&&+t.weeks>0).forEach(t=>{const subs=lines(String(t.subs).replace(/;/g,'\n')),n=+t.weeks;
+    for(let i=0;i<n;i++){const a=Math.floor(i*subs.length/n),b=Math.floor((i+1)*subs.length/n);queue.push({topic:(t.no&&!/^intro$/i.test(t.no)?t.no+' ':'')+t.title,sub:subs.slice(a,Math.max(b,a+1)).join('; ')||'(continued)'})}});
+  const old=Object.fromEntries((oldRows||[]).filter(r=>r.week).map(r=>[r.week+'|'+r.topic,r.tlo]));
+  return term.weeks.map(w=>{if(w.special) return {special:w.special,mula:w.mula};
+    const q=queue.shift()||{topic:'Revision',sub:'Revision and practice'};
+    return {week:w.week,mula:w.mula,topic:q.topic,sub:q.sub,tlo:old[w.week+'|'+q.topic]||[],remark:w.remark||''}});
+}
+function sylPrompt(subject){return `I am attaching the syllabus (subject guide) for ${subject}, taught at Kolej MARA Banting over 4 semesters (2 years).
+List every topic a teacher must teach, in teaching order, as ONE Markdown table and nothing else:
+
+| No | Topic | Sub-topics | Suggested weeks |
+
+Rules:
+- One row per topic. Put all sub-topics of that topic in one cell, separated by semicolons.
+- Use the numbering of the syllabus (for example 3.6). Include internal assessment and exam preparation as topics.
+- Suggested weeks: a whole number, based on the recommended teaching hours (about 3 hours a week).
+- Copy wording from the syllabus.`}
+function tloPrompt(subject,rows){return `You are helping a Subject Coordinator at Kolej MARA Banting (an IB Diploma Programme college in Malaysia) write the scheme of work for ${subject}.
+For each teaching week below, write exactly three Topic Learning Outcomes: measurable, starting with a command term (for example Explain, Evaluate, Distinguish), suited to the topic and sub-topic of that week.
+
+${rows.filter(r=>r.week).map(r=>`Week ${r.week}: ${r.topic} — ${r.sub}`).join('\n')}
+
+Reply ONLY with one Markdown table, one row per week:
+| Week | TLO 1 | TLO 2 | TLO 3 |`}
+function ttPrompt(name){return `I am attaching my aSc timetable (PDF) from Kolej MARA Banting. My name on it is ${name}.
+List every lesson I teach in one week as ONE Markdown table and nothing else:
+
+| Day | Start | End | Class |
+
+Rules:
+- Day is Monday to Friday. Start and End use 24-hour time like 08:00 or 13:30.
+- Join periods that follow each other for the same class into one row (for example 11:50 to 13:30).
+- Class is the class code as written (for example S25AB).`}
+
+/* ================= API (Apps Script) or preview mock ================= */
+let TOKEN = LS.get('token', null);
+async function api(action, payload={}){
+  if(DEMO){await new Promise(r=>setTimeout(r,120));const f=Mock[action];if(!f)throw new Error('Unknown action '+action);return JSON.parse(JSON.stringify(f(payload)))}
+  const res=await fetch(API_URL,{method:'POST',body:JSON.stringify({action,payload,token:TOKEN})});
+  const j=await res.json();
+  if(!j.ok){if(j.error==='SESSION_EXPIRED'){signOut();throw new Error('Your session has ended. Please sign in again.')}throw new Error(j.error||'Server error')}
+  return j.data;
+}
+
+/* ---------- sample calendar in the same shape as KMB Calendar (minggu + acara) ---------- */
+const CAL_DEMO=(()=>{
+  const minggu=[],acara=[];
+  const term=(start,seq)=>{let rot=0;seq.forEach((x,i)=>{const mon=addD(start,i*7);
+    if(/^\d+$/.test(x)) minggu.push({mula:mon,minggu:x,putaran:(rot++%2)?'T2':'T1'});
+    else acara.push({tajuk:x,mula:mon,tamat:addD(mon,4),kat:/BREAK/.test(x)?'cuti':'akademik'})})};
+  term('2027-01-04',['1','2','3','4','5','CHINESE NEW YEAR BREAK','6','7','8','MID-SEMESTER BREAK & HARI RAYA AIDILFITRI','9','10','11','12','ACTION WEEK','13','14','INDEPENDENT LEARNING WEEK','FINAL SEMESTER EXAMINATIONS']);
+  term('2027-06-07',['1','2','3','4','5','6','7','MID-SEMESTER BREAK','8','9','10','11','12','ACTION WEEK','13','14','15','INDEPENDENT LEARNING WEEK','FINAL SEMESTER EXAMINATIONS']);
+  acara.push({tajuk:'National Day',mula:'2027-08-31',tamat:'2027-08-31',kat:'cuti'},{tajuk:'Malaysia Day',mula:'2027-09-16',tamat:'2027-09-16',kat:'cuti'});
+  return {minggu,acara,tetapan:{tahun:2027}};
+})();
+
+const DS_SYL=[
+ ['Intro','Introduction to Digital Society','Nature of the subject; course structure and assessment; uneven access to digital systems; milestones',1,'1'],
+ ['2','Concepts','Change; Expression; Identity; Power; Space; Systems; Values and ethics',2,'1'],
+ ['3.1','Data','Types of data; data collection; data analysis and visualization; data ownership and privacy',3,'1'],
+ ['3.2','Algorithms','Characteristics of algorithms; algorithmic bias; transparency and accountability',3,'1'],
+ ['3.3','Computers','Types of computers; machine learning hardware; the cloud; computational thinking',3,'1'],
+ ['3.4','Media','Types of digital media; manipulation and deepfakes; digital media and misinformation',3,'2'],
+ ['3.5','Networks and the internet','Types of networks; the internet and the web; cyber security; digital divide',3,'2'],
+ ['4','Contexts','4.1 Cultural; 4.2 Economic; 4.3 Environmental; 4.4 Health; 4.5 Human knowledge; 4.6 Political; 4.7 Social',4,'2'],
+ ['3.6','Artificial intelligence','Types of AI; machine learning; evolution of AI; AI dilemmas',4,'3'],
+ ['3.7','Robots and autonomous technologies','Types of robots; Internet of Things; autonomous vehicles; drones; impacts',4,'3'],
+ ['IA','Internal Assessment: The Inquiry Project','Inquiry focus; inquiry process document; research and sources; multimedia presentation',6,'3'],
+ ['','Paper 1 and Paper 2 preparation','Source analysis; extended response; answering techniques; past papers',8,'4'],
+].map(([no,title,subs,weeks,sem])=>({no,title,subs,weeks,sem,sug:weeks}));
+const BM_SYL=[
+ ['1','Introduction to business management','1.1 Introduction to business; 1.2 Types of business entities; 1.3 Business objectives; 1.4 Stakeholders; 1.5 Growth and evolution; 1.6 Multinational companies',6,'1'],
+ ['2','Human resource management','2.1 Introduction to HRM; 2.2 Organizational structure; 2.3 Leadership and management; 2.4 Motivation and demotivation',6,'1'],
+ ['3','Finance and accounts','3.1 Introduction to finance; 3.2 Sources of finance; 3.3 Costs and revenues; 3.4 Final accounts; 3.5 Profitability and liquidity ratio analysis; 3.6 Break-even analysis; 3.7 Cash flow; 3.8 Investment appraisal',8,'2'],
+ ['4','Marketing','4.1 Introduction to marketing; 4.2 Marketing planning; 4.3 Sales forecasting; 4.4 Market research; 4.5 The seven Ps of the marketing mix',6,'2'],
+ ['5','Operations management','5.1 Introduction to operations management; 5.2 Operations methods; 5.3 Lean management and quality; 5.4 Location; 5.5 Break-even and production planning',6,'3'],
+ ['IA','Internal Assessment: Business research project','Choosing a concept and issue; supporting documents; analysis and evaluation; writing up',6,'3'],
+ ['','Paper 1, 2 and 3 preparation','Pre-released case study; quantitative questions; decision making',8,'4'],
+].map(([no,title,subs,weeks,sem])=>({no,title,subs,weeks,sem,sug:weeks}));
+
+const Mock = {
+  db(){
+    let d=LS.get('db',null); if(d&&d.v===4) return d;
+    d={v:4,
+      Staff:[{staffNo:'100234',name:'SURYANI BINTI SULONG',post:'DS Teacher',department:'SOCIAL SCIENCES',unit:'DIGITAL SOCIETY',role:'admin',pin:''},
+             {staffNo:'100611',name:'AHMAD FARID BIN ISMAIL',post:'Business Management Lecturer',department:'MANAGEMENT DEPARTMENT',unit:'BUSINESS MANAGEMENT',role:'user',pin:''},
+             {staffNo:'100642',name:'SITI HAJAR BINTI OMAR',post:'Economics Lecturer',department:'SOCIAL SCIENCES',unit:'ECONOMICS',role:'user',pin:''}],
+      Subjects:[
+        {subject:'DIGITAL SOCIETY SL',programme:'IB',department:'SOCIAL SCIENCES',unit:'DIGITAL SOCIETY',
+         clo:['Demonstrate an understanding of the impacts and implications of digital systems on society and apply interdisciplinary perspectives to analyse these effects.','Demonstrate attributes of the IB learner profile, including critical thinking, communication, and collaboration skills, and develop a sense of confidence and self-determination to participate in digital society.','Integrate concepts, content, and contexts through inquiry-based learning, using their passions, interests, and experiences as a foundation.'],
+         refs:['Digital Society for the IB Diploma, Eli Bomfim, Tammy Earle, Michael Fitzpatrick, Carol Hancox, Jonathon Levin, Barbara Stefanics, HODDER Education, 2022','Digital society guide (First assessment 2024)'],
+         hodName:'ENCIK MUHAMAD ZAHIRUDIN BIN MOHTAR',hodPost:'Head of Social Science Department'},
+        {subject:'BUSINESS MANAGEMENT HL AND SL',programme:'IB',department:'MANAGEMENT DEPARTMENT',unit:'BUSINESS MANAGEMENT',clo:['Develop an understanding of business management theories and apply them to real-world business situations.','Analyse and evaluate business decisions using a range of tools and techniques.'],refs:['Business Management guide (First assessment 2024)'],hodName:'',hodPost:'Head of Management Department'},
+        {subject:'ECONOMICS SL',programme:'IB',department:'SOCIAL SCIENCES',unit:'ECONOMICS',clo:[],refs:[],hodName:'ENCIK MUHAMAD ZAHIRUDIN BIN MOHTAR',hodPost:'Head of Social Science Department'},
+        {subject:'CSC 1314 COMPUTER PROGRAMMING',programme:'FET',department:'SCIENCE',unit:'FET COMPUTING',clo:[],refs:[],hodName:'',hodPost:'Head of Science Department'}],
+      Syllabus:[{subject:'DIGITAL SOCIETY SL',topics:DS_SYL},{subject:'BUSINESS MANAGEMENT HL AND SL',topics:BM_SYL}],
+      SOW:[], Plans:[],
+      Timetables:[{staffNo:'100234',classes:[{cls:'S25AB',size:11,year:2},{cls:'S25F',size:4,year:2}],slots:[{day:1,s:'11:00',e:'11:50',cls:'S25AB'},{day:4,s:'11:50',e:'13:30',cls:'S25AB'},{day:2,s:'11:50',e:'13:30',cls:'S25F'},{day:4,s:'08:50',e:'09:40',cls:'S25F'}]}]};
+    const T=terms(CAL_DEMO), jan=T[0];
+    const mk=(subj,syl,year,sem,batch,by,name,id)=>{const s=d.Subjects.find(x=>x.subject===subj);const rows=buildRows(syl,sem,jan,[]);
+      return {id,subject:subj,programme:s.programme,department:s.department,unit:s.unit,year:String(year),semester:sem,batch,termId:jan.id,termLabel:jan.label,rows,coordinatorNo:by,coordinatorName:name,status:'Published',publishedAt:'2026-12-20 10:15',updatedAt:'2026-12-20 10:15'}};
+    const ds4=mk('DIGITAL SOCIETY SL',DS_SYL,2,'4','2025–2027','100234','SURYANI BINTI SULONG','sow-ds-y2');
+    const tl={'Paper 1 and Paper 2 preparation':['Analyse unseen sources using the Paper 1 command terms','Construct a structured extended response linking concepts, content and contexts','Evaluate their own answers against the markbands']};
+    ds4.rows.forEach(r=>{if(r.week&&tl[r.topic]) r.tlo=tl[r.topic]});
+    d.SOW.push(ds4, mk('DIGITAL SOCIETY SL',DS_SYL,1,'2','2026–2028','100234','SURYANI BINTI SULONG','sow-ds-y1'), mk('BUSINESS MANAGEMENT HL AND SL',BM_SYL,1,'2','2026–2028','100611','AHMAD FARID BIN ISMAIL','sow-bm-y1'));
+    LS.set('db',d); return d;
+  },
+  save(d){LS.set('db',d)},
+  me(){const d=this.db(),no=LS.get('demoMe',null),r=d.Staff.find(s=>s.staffNo===no);if(!r)throw new Error('SESSION_EXPIRED');return r},
+  pub(r){return {staffNo:r.staffNo,name:r.name,post:r.post,department:r.department,unit:r.unit,role:r.role}},
+  now(){const d=new Date();return `${iso(d)} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`},
+  login(p){const d=Mock.db(),r=d.Staff.find(s=>s.staffNo===String(p.staffNo).trim());if(!r)throw new Error('Staff number not found. Ask the Digitalization Unit to add you.');if(!r.pin)return {needPin:true,name:r.name};if(String(p.pin)!==r.pin)throw new Error('Wrong PIN.');LS.set('demoMe',r.staffNo);return {token:'demo',me:Mock.pub(r)}},
+  setPin(p){const d=Mock.db(),r=d.Staff.find(s=>s.staffNo===String(p.staffNo).trim());if(!r)throw new Error('Staff number not found.');if(r.pin)throw new Error('A PIN is already set.');if(!/^\d{4,6}$/.test(String(p.pin||'')))throw new Error('PIN must be 4 to 6 digits.');r.pin=String(p.pin);Mock.save(d);LS.set('demoMe',r.staffNo);return {token:'demo',me:Mock.pub(r)}},
+  meta(){const d=Mock.db();return {me:Mock.pub(Mock.me()),subjects:d.Subjects,staffCount:d.Staff.length,fetTemplate:'coming'}},
+  calendar(){return CAL_DEMO},
+  saveSubject(p){const d=Mock.db(),me=Mock.me();if(!p.subject)throw new Error('Subject name is required.');p.subject=clean(p.subject).toUpperCase();const i=d.Subjects.findIndex(s=>s.subject===p.subject);const rec=Object.assign({},i>=0?d.Subjects[i]:{},p,{updatedBy:me.name,updatedAt:Mock.now()});if(i>=0)d.Subjects[i]=rec;else d.Subjects.push(rec);Mock.save(d);return d.Subjects},
+  getSyllabus(p){return Mock.db().Syllabus.find(s=>s.subject===p.subject)||{subject:p.subject,topics:[]}},
+  saveSyllabus(p){const d=Mock.db(),i=d.Syllabus.findIndex(s=>s.subject===p.subject);const rec={subject:p.subject,topics:p.topics||[]};if(i>=0)d.Syllabus[i]=rec;else d.Syllabus.push(rec);Mock.save(d);return true},
+  listSOW(p){return Mock.db().SOW.filter(r=>(!p.department||r.department===p.department)&&(!p.unit||r.unit===p.unit)&&(!p.subject||r.subject===p.subject)).map(r=>{const o=Object.assign({},r);o.weeks=r.rows.filter(x=>x.week).length;delete o.rows;return o})},
+  getSOW(p){const r=Mock.db().SOW.find(s=>s.id===p.id);if(!r)throw new Error('Scheme of work not found.');return r},
+  saveSOW(p){const d=Mock.db(),me=Mock.me();if(!p.id){const dup=d.SOW.find(s=>s.subject===p.subject&&String(s.year)===String(p.year)&&String(s.semester)===String(p.semester)&&s.termId===p.termId);if(dup){if(dup.coordinatorNo!==me.staffNo&&me.role!=='admin')throw new Error(`${dup.coordinatorName} has already published ${dup.subject} Year ${dup.year} Semester ${dup.semester} for ${dup.termLabel}. Open it from the library instead.`);p.id=dup.id}}
+    const i=p.id?d.SOW.findIndex(s=>s.id===p.id):-1,old=i>=0?d.SOW[i]:null;
+    if(old&&old.coordinatorNo!==me.staffNo&&me.role!=='admin')throw new Error('Only '+old.coordinatorName+' or an admin can change this scheme of work.');
+    const rec=Object.assign({},p,{id:p.id||('sow-'+Date.now()),coordinatorNo:old?old.coordinatorNo:me.staffNo,coordinatorName:old?old.coordinatorName:me.name,status:'Published',publishedAt:old?old.publishedAt:Mock.now(),updatedAt:Mock.now()});
+    if(i>=0)d.SOW[i]=rec;else d.SOW.push(rec);Mock.save(d);return rec},
+  deleteSOW(p){const d=Mock.db(),me=Mock.me(),old=d.SOW.find(s=>s.id===p.id);if(!old)return true;if(old.coordinatorNo!==me.staffNo&&me.role!=='admin')throw new Error('Only the coordinator or an admin can delete this.');d.SOW=d.SOW.filter(s=>s.id!==p.id);Mock.save(d);return true},
+  getTimetable(){const me=Mock.me();return Mock.db().Timetables.find(t=>t.staffNo===me.staffNo)||{staffNo:me.staffNo,classes:[],slots:[]}},
+  saveTimetable(p){const d=Mock.db(),me=Mock.me(),rec={staffNo:me.staffNo,classes:p.classes||[],slots:p.slots||[],updatedAt:Mock.now()},i=d.Timetables.findIndex(t=>t.staffNo===me.staffNo);if(i>=0)d.Timetables[i]=rec;else d.Timetables.push(rec);Mock.save(d);return true},
+  listPlans(){const me=Mock.me();return Mock.db().Plans.filter(r=>r.staffNo===me.staffNo).map(r=>({id:r.id,sowId:r.sowId,cls:r.cls,week:r.week,part:r.part,topic:(r.data||{}).topic||'',updatedAt:r.updatedAt}))},
+  getPlan(p){const me=Mock.me(),r=Mock.db().Plans.find(x=>x.id===p.id);if(!r||r.staffNo!==me.staffNo)throw new Error('Plan not found.');return r},
+  savePlan(p){const d=Mock.db(),me=Mock.me(),id=p.id||[me.staffNo,p.sowId,p.cls,p.week,p.part||0].join('|'),rec={id,staffNo:me.staffNo,sowId:p.sowId,cls:p.cls,week:p.week,part:p.part||0,data:p.data,updatedAt:Mock.now()},i=d.Plans.findIndex(x=>x.id===id);if(i>=0)d.Plans[i]=rec;else d.Plans.push(rec);Mock.save(d);return {id}},
+  resetPin(p){const d=Mock.db(),me=Mock.me();if(me.role!=='admin')throw new Error('Admins only.');const r=d.Staff.find(s=>s.staffNo===p.staffNo);if(!r)throw new Error('Staff number not found.');r.pin='';Mock.save(d);return true}
+};
+
+/* ================= STATE & ROUTING ================= */
+const S={me:null,subjects:[],cal:null,terms:[],tt:null};
+let view='home', W=null, L=null, P=null, wStep=1;
+const subjOf=name=>S.subjects.find(s=>s.subject===name)||{subject:name,clo:[],refs:[]};
+function go(v){view=v;render();window.scrollTo(0,0)}
+function render(){
+  const nav=[['home','Home'],['sow','Scheme of work'],['lp','Lesson plan'],['tt','My timetable']].concat(S.me.role==='admin'?[['admin','Admin']]:[]);
+  const on={sowview:'home',edit:'lp'}[view]||view;
+  $('#nav').innerHTML=nav.map(([k,n])=>`<a href="#${k}" data-go="${k}" class="${on===k?'on':''}">${n}</a>`).join('');
+  $('#who').innerHTML=`${esc(S.me.name)}<br>${esc(S.me.unit||S.me.department||'')}`;
+  document.querySelector('main').classList.toggle('flush',view==='home');
+  ({home:vHome,sow:vSow,sowview:vSowView,lp:vLP,edit:vEdit,tt:vTT,admin:vAdmin})[view]();
+}
+document.addEventListener('click',e=>{const a=e.target.closest('[data-go]');if(!a)return;e.preventDefault();const v=a.dataset.go;if(v==='sow')W=null;if(v==='lp')L=null;go(v)});
+const busy=(el,on)=>{if(el){el.disabled=on;if(on){el.dataset.t=el.textContent;el.textContent='Please wait…'}else if(el.dataset.t)el.textContent=el.dataset.t}};
+async function run(btn,fn){busy(btn,true);try{return await fn()}catch(e){toast(e.message||String(e),4500)}finally{busy(btn,false)}}
+
+/* ================= LOGIN ================= */
+let needPin=false;
+$('#lf').addEventListener('submit',async e=>{
+  e.preventDefault();$('#lerr').textContent='';const btn=$('#lbtn'),no=$('#lg').value.trim();
+  busy(btn,true);
+  try{
+    let r;
+    if(needPin){const a=$('#np1').value,b=$('#np2').value;if(a!==b)throw new Error('The two PINs do not match.');r=await api('setPin',{staffNo:no,pin:a})}
+    else r=await api('login',{staffNo:no,pin:$('#lp').value});
+    if(r.needPin){needPin=true;$('#pinbox').classList.add('hide');$('#newpin').classList.remove('hide');$('#hello').textContent=`Welcome, ${r.name}. This is your first sign-in, so create your own PIN.`;btn.dataset.t='Create PIN and sign in';$('#np1').focus();return}
+    TOKEN=r.token;LS.set('token',TOKEN);await enter(r.me);
+  }catch(err){$('#lerr').textContent=err.message}
+  finally{busy(btn,false)}
+});
+async function enter(me){
+  S.me=me;const m=await api('meta');S.me=m.me;S.subjects=m.subjects;
+  $('#login').classList.add('hide');$('#app').classList.remove('hide');go('home');
+}
+function signOut(){TOKEN=null;LS.set('token',null);needPin=false;$('#app').classList.add('hide');$('#login').classList.remove('hide');$('#pinbox').classList.remove('hide');$('#newpin').classList.add('hide');$('#lp').value='';$('#lbtn').textContent='Sign in'}
+$('#out').onclick=signOut;
+async function ensureCal(){if(!S.cal){S.cal=await api('calendar');S.terms=terms(S.cal)}return S.terms}
+async function ensureTT(){if(!S.tt)S.tt=await api('getTimetable');return S.tt}
+
+/* ================= HOME ================= */
+const ICON_SOW=`<svg viewBox="0 0 84 84" aria-hidden="true"><rect x="6" y="12" width="72" height="64" rx="10" fill="#1b3b6f"/><rect x="6" y="12" width="72" height="16" rx="8" fill="#24497f"/><rect x="20" y="5" width="6" height="14" rx="3" fill="#c8862a"/><rect x="58" y="5" width="6" height="14" rx="3" fill="#c8862a"/>${[0,1,2,3].map(r=>[0,1,2,3,4].map(c=>`<rect x="${14+c*12}" y="${35+r*10}" width="9" height="7" rx="2" fill="${(r*5+c)%7===3?'#c8862a':(r===2&&c>1?'#b5532f':'#f6f1e7')}" opacity="${(r*5+c)%7===3?1:.9}"/>`).join('')).join('')}</svg>`;
+const ICON_LP=`<svg viewBox="0 0 84 84" aria-hidden="true"><rect x="14" y="6" width="54" height="72" rx="8" fill="#f6f1e7" stroke="#1b3b6f" stroke-width="3"/><rect x="24" y="16" width="34" height="6" rx="3" fill="#1b3b6f"/>${[30,40,50].map(y=>`<rect x="24" y="${y}" width="6" height="6" rx="1.5" fill="none" stroke="#1b3b6f" stroke-width="2"/><path d="M25 ${y+3} l2 2 l4 -5" stroke="#c8862a" stroke-width="2.4" fill="none"/><rect x="34" y="${y+1}" width="22" height="4" rx="2" fill="#9aa7bd"/>`).join('')}<path d="M54 74 l18 -28 l7 5 l-18 28 l-9 3z" fill="#c8862a"/><path d="M72 46 l3 -4 l7 5 l-3 4z" fill="#b5532f"/></svg>`;
+let libDept='';
+async function vHome(){
+  $('#view').innerHTML=`<section class="hero">
+   <h1>Scheme of Work &amp; Lesson Plan Generator</h1>
+   <p class="lead">One place for every subject at Kolej MARA Banting. Build the semester's scheme of work from the syllabus and the KMB Calendar, then turn it into weekly lesson plans in a few clicks.</p>
+   <div class="duo">
+    <div class="feat">${ICON_SOW}<div><h2>Scheme of Work Generator</h2><p>For Subject Coordinators. Year 1 or Year 2, any programme.</p></div>
+     <ol><li><b>Syllabus</b>List every topic with AI help</li><li><b>Allocate</b>Semester and weeks for each topic</li><li><b>Publish</b>Weeks and breaks from KMB Calendar</li></ol>
+     <div class="cta"><button class="btn amb" data-go="sow">Create a scheme of work</button><span class="who2">Saved by department and unit</span></div></div>
+    <div class="feat">${ICON_LP}<div><h2>Lesson Plan Generator</h2><p>For every lecturer. Your scheme of work plus your own timetable.</p></div>
+     <ol><li><b>Choose</b>The scheme of work you teach from</li><li><b>Timetable</b>Upload once, dates fill in</li><li><b>Complete</b>Send to Claude, ChatGPT, Gemini or Copilot</li></ol>
+     <div class="cta"><button class="btn amb" data-go="lp">Generate a lesson plan</button><span class="who2">Copy into OneNote or Word</span></div></div>
+   </div></section>
+   <section class="sec"><div class="sechead"><h2>Schemes of work library</h2><span class="mute sm" id="libn"></span></div><div id="lib"><p class="mute">Loading…</p></div></section>
+   <section class="sec two"><div><h2 style="font-size:24px">My recent lesson plans</h2><div class="list" id="recent"><p class="mute">Loading…</p></div></div>
+    <div><h2 style="font-size:24px">My timetable</h2><div id="ttsum" class="card"><p class="mute" style="margin:0">Loading…</p></div></div></section>`;
+  try{
+    const [sows,plans,tt]=await Promise.all([api('listSOW',{}),api('listPlans'),ensureTT()]);
+    drawLib(sows);
+    $('#recent').innerHTML=plans.length?plans.sort((a,b)=>String(b.updatedAt).localeCompare(a.updatedAt)).slice(0,6).map(p=>`<a href="#" data-plan="${esc(p.id)}"><span><b>${esc(p.cls)}</b> · Week ${esc(p.week)}${+p.part?'b':''} · ${esc(p.topic)}</span><span class="mute">${esc(String(p.updatedAt).slice(0,10))}</span></a>`).join(''):'<div class="empty">No lesson plans yet. Generate your first one above.</div>';
+    $('#recent').querySelectorAll('[data-plan]').forEach(a=>a.onclick=e=>{e.preventDefault();openPlan(a.dataset.plan)});
+    $('#ttsum').innerHTML=tt.slots.length?`<p style="margin:0 0 8px"><b>${tt.classes.length} classes · ${tt.slots.length} lessons a week</b></p><div class="chips">${tt.classes.map(c=>`<span class="pill">${esc(c.cls)} · ${c.size} students · Year ${c.year}</span>`).join('')}</div><button class="btn sm" data-go="tt" style="margin-top:12px">Update timetable</button>`:'<p style="margin:0 0 10px">Not uploaded yet. Upload it once a semester so lesson plan dates fill in by themselves.</p><button class="btn pri sm" data-go="tt">Add my timetable</button>';
+  }catch(e){toast(e.message)}
+}
+function drawLib(sows){
+  const depts=[...new Set(sows.map(s=>s.department))].sort();
+  if(libDept&&!depts.includes(libDept)) libDept='';
+  $('#libn').textContent=`${sows.length} published`;
+  const show=sows.filter(s=>!libDept||s.department===libDept), byU={};
+  show.forEach(s=>{const k=s.department+'|'+s.unit;(byU[k]=byU[k]||[]).push(s)});
+  $('#lib').innerHTML=`<div class="chips" style="margin-bottom:6px"><button class="chip ${libDept?'':'on'}" data-dept="">All departments</button>${depts.map(d=>`<button class="chip ${d===libDept?'on':''}" data-dept="${esc(d)}">${esc(d)}<small>${sows.filter(s=>s.department===d).length} schemes</small></button>`).join('')}</div>
+   ${Object.keys(byU).sort().map(k=>{const [d,u]=k.split('|');return `<div class="unit"><h3>${esc(u)} <span class="pill">${esc(d)}</span></h3><div class="sows">${byU[k].sort((a,b)=>a.subject.localeCompare(b.subject)||a.year-b.year).map(sowCard).join('')}</div></div>`}).join('')||'<div class="empty">No schemes of work published yet. A Subject Coordinator can create the first one.</div>'}`;
+  $('#lib').querySelectorAll('[data-dept]').forEach(b=>b.onclick=()=>{libDept=b.dataset.dept;drawLib(sows)});
+  bindSowCards($('#lib'));
+}
+function sowCard(s){
+  const mine=s.coordinatorNo===S.me.staffNo||S.me.role==='admin';
+  return `<div class="sowc"><div style="display:flex;justify-content:space-between;gap:8px"><b class="t">${esc(s.subject)}</b><span class="pill ${s.programme==='FET'?'fet':'ib'}">${esc(s.programme)}</span></div>
+   <div><b>Year ${esc(s.year)} · Semester ${esc(s.semester)}</b> · ${esc(s.termLabel)}</div>
+   <div class="meta">${s.weeks} teaching weeks${s.batch?' · Batch '+esc(s.batch):''}<br>${esc(s.coordinatorName)} · ${esc(String(s.publishedAt).slice(0,10))}</div>
+   <div class="acts"><button class="btn sm" data-sv="${esc(s.id)}">View</button><button class="btn sm" data-sw="${esc(s.id)}">Word</button>${s.programme==='FET'?'':`<button class="btn sm pri" data-su="${esc(s.id)}">Use for lesson plan</button>`}${mine?`<button class="btn sm ghost" data-se="${esc(s.id)}">Edit</button>`:''}</div></div>`;
+}
+function bindSowCards(root){
+  root.querySelectorAll('[data-sv]').forEach(b=>b.onclick=()=>{L={sowId:b.dataset.sv};go('sowview')});
+  root.querySelectorAll('[data-sw]').forEach(b=>b.onclick=()=>run(b,async()=>{const s=await api('getSOW',{id:b.dataset.sw});await sowDocx(s,subjOf(s.subject))}));
+  root.querySelectorAll('[data-su]').forEach(b=>b.onclick=()=>run(b,async()=>{await startLP(b.dataset.su)}));
+  root.querySelectorAll('[data-se]').forEach(b=>b.onclick=()=>run(b,async()=>{await editSOW(b.dataset.se)}));
+}
+
+/* ================= VIEW ONE SOW ================= */
+async function vSowView(){
+  $('#view').innerHTML='<p class="mute">Loading…</p>';
+  try{
+    const s=await api('getSOW',{id:L.sowId}), subj=subjOf(s.subject), mine=s.coordinatorNo===S.me.staffNo||S.me.role==='admin';
+    $('#view').innerHTML=`<a href="#home" class="crumb" data-go="home">← Library</a>
+    <div class="ptitle"><h2>${esc(s.subject)}</h2><span class="pill ${s.programme==='FET'?'fet':'ib'}">${esc(s.programme)}</span></div>
+    <p class="mute" style="margin-top:-8px">${esc(s.department)} · ${esc(s.unit)} · Year ${esc(s.year)} · Semester ${esc(s.semester)} · ${esc(s.termLabel)}${s.batch?' · Batch '+esc(s.batch):''} · Subject Coordinator: ${esc(s.coordinatorName)}</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"><button class="btn" id="sw">Download Word</button>${s.programme==='FET'?'':'<button class="btn pri" id="su">Use for lesson plan</button>'}${mine?'<button class="btn ghost" id="se">Edit</button><button class="btn ghost" id="sd">Delete</button>':''}</div>
+    <div class="scroll"><table class="stack"><thead><tr><th>Week</th><th>Dates</th><th>Topic</th><th>Sub-topic</th><th>Topic Learning Outcomes</th></tr></thead><tbody>
+    ${s.rows.map(r=>r.special?`<tr class="special"><td>—</td><td>${wkDates(r)}</td><td colspan="3">${esc(r.special)}</td></tr>`:`<tr><td>${r.week}</td><td>${wkDates(r)}${r.remark?`<div class="sm" style="color:var(--terra)">${esc(r.remark)}</div>`:''}</td><td><b>${esc(r.topic)}</b></td><td>${esc(r.sub)}</td><td>${(r.tlo||[]).map((t,i)=>`${i+1}. ${esc(t)}`).join('<br>')||'<span class="mute">—</span>'}</td></tr>`).join('')}</tbody></table></div>`;
+    $('#sw').onclick=()=>sowDocx(s,subj);
+    if($('#su')) $('#su').onclick=e=>run(e.target,()=>startLP(s.id));
+    if($('#se')) $('#se').onclick=e=>run(e.target,()=>editSOW(s.id));
+    if($('#sd')) $('#sd').onclick=e=>{const b=e.target;if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Tap again to delete';return}run(b,async()=>{await api('deleteSOW',{id:s.id});toast('Deleted.');go('home')})};
+  }catch(e){$('#view').innerHTML=`<div class="empty">${esc(e.message)}</div>`}
+}
+
+/* ================= SCHEME OF WORK GENERATOR ================= */
+function newW(){const s=S.subjects.find(x=>x.unit===S.me.unit)||{};return {id:'',programme:s.programme||'IB',department:s.department||S.me.department||DEPTS[0],unit:s.unit||S.me.unit||'',subject:s.subject||'',clo:s.clo||[],refs:s.refs||[],hodName:s.hodName||'',hodPost:s.hodPost||'',topics:null,year:1,termId:'',semester:'',batch:'',rows:[]}}
+async function editSOW(id){
+  const s=await api('getSOW',{id}), subj=subjOf(s.subject), syl=await api('getSyllabus',{subject:s.subject});
+  W={id:s.id,programme:s.programme,department:s.department,unit:s.unit,subject:s.subject,clo:subj.clo||[],refs:subj.refs||[],hodName:subj.hodName||'',hodPost:subj.hodPost||'',topics:syl.topics||[],year:+s.year,termId:s.termId,semester:s.semester,batch:s.batch,rows:s.rows};
+  wStep=5;go('sow');
+}
+async function vSow(){
+  if(!W){W=newW();wStep=1}
+  const steps=[['1','Subject'],['2','Syllabus topics'],['3','Allocate'],['4','Calendar'],['5','Generate & publish']];
+  let body='';
+  if(wStep===1){
+    const units=[...new Set(S.subjects.filter(s=>s.department===W.department).map(s=>s.unit))];
+    const subs=S.subjects.filter(s=>s.department===W.department&&(!W.unit||s.unit===W.unit)&&s.programme===W.programme);
+    body=`<div class="card"><h3>Which subject?</h3>
+     <label class="f">Programme</label><div class="chips">${['IB','FET'].map(p=>`<button class="chip ${W.programme===p?'on':''}" data-prog="${p}">${p}</button>`).join('')}</div>
+     <div class="grid2"><div><label class="f" for="w_dept">Department</label><select id="w_dept">${[...new Set(DEPTS.concat(S.subjects.map(s=>s.department)))].map(d=>`<option ${d===W.department?'selected':''}>${esc(d)}</option>`).join('')}</select></div>
+      <div><label class="f" for="w_unit">Unit</label><input id="w_unit" list="unitl" value="${esc(W.unit)}" placeholder="e.g. DIGITAL SOCIETY"><datalist id="unitl">${units.map(u=>`<option value="${esc(u)}">`).join('')}</datalist></div></div>
+     <label class="f" for="w_subj">Subject</label><input id="w_subj" list="subl" value="${esc(W.subject)}" placeholder="e.g. DIGITAL SOCIETY SL"><datalist id="subl">${subs.map(s=>`<option value="${esc(s.subject)}">`).join('')}</datalist>
+     <div class="hint">Pick an existing subject to reuse its outcomes, or type a new one.</div></div>
+     <div class="card" style="margin-top:14px"><h3>Course details <span class="mute sm" style="font-family:system-ui">(once per subject, shared with every lecturer)</span></h3>
+     <label class="f" for="w_clo">Course Learning Outcomes (one per line)</label><textarea id="w_clo" style="min-height:130px">${esc(W.clo.join('\n'))}</textarea>
+     <label class="f" for="w_refs">References (one per line)</label><textarea id="w_refs">${esc(W.refs.join('\n'))}</textarea>
+     <div class="grid2"><div><label class="f" for="w_hn">Head of Department</label><input id="w_hn" value="${esc(W.hodName)}"></div><div><label class="f" for="w_hp">Post</label><input id="w_hp" value="${esc(W.hodPost)}" placeholder="Head of ... Department"></div></div></div>`;
+  } else if(wStep===2){
+    body=`<div class="card"><h3>Get the topic list from the syllabus</h3>
+     <p class="sm mute" style="margin-top:0">Choose an AI tool. The prompt is copied and the tool opens: attach the syllabus PDF, paste the prompt, then paste the table it gives below.</p>
+     ${aiButtons('syl')}
+     <textarea id="w_paste" placeholder="Paste the topic table from the AI here…" style="min-height:90px"></textarea>
+     <button class="btn amb" id="w_read" style="width:100%;margin-top:8px">Read the topic list</button></div>
+     <div class="sechead" style="margin-top:18px"><h2 style="font-size:22px">${W.topics.length} topics</h2><button class="btn sm" id="w_add">+ Add topic</button></div>
+     ${W.topics.length?`<div class="scroll"><table class="stack"><thead><tr><th>No</th><th>Topic</th><th>Sub-topics (separate with ;)</th><th></th></tr></thead><tbody>
+     ${W.topics.map((t,i)=>`<tr><td><input value="${esc(t.no)}" data-t="${i}|no" style="width:76px"></td><td><input value="${esc(t.title)}" data-t="${i}|title"></td><td><textarea data-t="${i}|subs" style="min-height:58px">${esc(t.subs)}</textarea></td><td><button class="btn sm ghost" data-del="${i}" aria-label="Remove topic">✕</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No topics yet. Use the AI tool above, or add topics by hand.</div>'}`;
+  } else if(wStep===3){
+    const per=['1','2','3','4'].map(s=>W.topics.filter(t=>t.sem===s).reduce((a,t)=>a+(+t.weeks||0),0));
+    const term=S.terms.find(t=>t.id===W.termId), cap=term?term.teach:15;
+    body=`<div class="card"><h3>I am the Subject Coordinator for</h3><div class="chips">${[1,2].map(y=>`<button class="chip ${W.year===y?'on':''}" data-year="${y}">Year ${y}<small>Semesters ${y*2-1} and ${y*2}</small></button>`).join('')}</div>
+     <p class="sm mute" style="margin-bottom:0">Allocate topics across all four semesters so both coordinators share one plan. You generate the scheme of work for your own year.</p></div>
+     <div class="semc" style="margin-top:14px">${['1','2','3','4'].map((s,i)=>`<div class="card" style="padding:14px${+s>W.year*2||+s<W.year*2-1?';opacity:.6':''}"><b>Semester ${s}</b><div class="sm mute">${per[i]} of about ${cap} teaching weeks</div><div class="bar ${per[i]>cap?'over':''}"><i style="width:${Math.min(100,per[i]/cap*100)}%"></i></div></div>`).join('')}</div>
+     <div class="scroll"><table class="stack"><thead><tr><th>Topic</th><th>Semester</th><th>Weeks</th><th>Order</th></tr></thead><tbody>
+     ${W.topics.map((t,i)=>`<tr><td><b>${esc(t.no)}</b> ${esc(t.title)}</td><td><select data-a="${i}|sem" style="width:auto">${['','1','2','3','4'].map(s=>`<option value="${s}" ${t.sem===s?'selected':''}>${s?'Semester '+s:'—'}</option>`).join('')}</select></td>
+      <td><input type="number" min="0" max="20" value="${esc(t.weeks||0)}" data-a="${i}|weeks" style="width:84px"></td>
+      <td style="white-space:nowrap"><button class="btn sm" data-mv="${i}|-1" aria-label="Move up">↑</button> <button class="btn sm" data-mv="${i}|1" aria-label="Move down">↓</button></td></tr>`).join('')}</tbody></table></div>`;
+  } else if(wStep===4){
+    await ensureCal();
+    if(!W.termId&&S.terms[0]) W.termId=S.terms[0].id;
+    if(W.termId&&!W.semester) W.semester=semFor(W.termId,W.year);
+    const term=S.terms.find(t=>t.id===W.termId);
+    body=`<div class="card"><h3>Teaching weeks from the KMB Calendar</h3>${DEMO?'<p class="sm" style="color:var(--terra);font-weight:600;margin-top:0">Preview: sample calendar in the same shape as the KMB Calendar. The live system reads it directly.</p>':''}
+     <div class="grid2"><div><label class="f" for="w_term">Term</label><select id="w_term">${S.terms.map(t=>`<option value="${t.id}" ${t.id===W.termId?'selected':''}>${t.label} · ${t.teach} teaching weeks</option>`).join('')}</select></div>
+     <div><label class="f" for="w_sem">Semester</label><select id="w_sem">${[W.year*2-1,W.year*2].map(String).map(s=>`<option ${s===W.semester?'selected':''}>${s}</option>`).join('')}</select><div class="hint">Set from the term: January terms are even semesters, June terms odd.</div></div>
+     <div><label class="f" for="w_batch">Batch</label><input id="w_batch" value="${esc(W.batch)}" placeholder="e.g. 2026–2028"></div></div></div>
+     ${term?`<div class="scroll" style="margin-top:14px"><table class="stack"><thead><tr><th>Week</th><th>Dates</th><th>Notes</th></tr></thead><tbody>${term.weeks.map(w=>`<tr class="${w.special?'special':''}"><td>${w.week?'Week '+w.week:'—'}</td><td>${wkDates(w)}</td><td>${esc(w.special||w.remark||'')}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No terms found in the calendar.</div>'}`;
+  } else {
+    await ensureCal();
+    const term=S.terms.find(t=>t.id===W.termId);
+    if(!W.rows.length&&term) W.rows=buildRows(W.topics,W.semester,term,[]);
+    body=`<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><div><b>${esc(W.subject)}</b> · Year ${W.year} · Semester ${esc(W.semester)} · ${esc(term?term.label:'')}</div><button class="btn sm" id="w_regen">Regenerate from allocation</button></div></div>
+     <div class="card" style="margin-top:14px"><h3>Suggest Topic Learning Outcomes with AI</h3><p class="sm mute" style="margin-top:0">One prompt for every week. Paste the table the AI gives back.</p>
+      ${aiButtons('tlo')}<textarea id="w_tlo" placeholder="Paste the TLO table from the AI here…" style="min-height:80px"></textarea><button class="btn amb" id="w_tloread" style="width:100%;margin-top:8px">Fill in TLOs</button></div>
+     <div class="scroll" style="margin-top:14px"><table class="stack"><thead><tr><th>Week</th><th>Dates</th><th>Topic</th><th>Sub-topic</th><th>Topic Learning Outcomes</th></tr></thead><tbody>
+     ${W.rows.map((r,i)=>r.special?`<tr class="special"><td>—</td><td>${wkDates(r)}</td><td colspan="3">${esc(r.special)}</td></tr>`:`<tr><td>${r.week}</td><td>${wkDates(r)}${r.remark?`<div class="sm" style="color:var(--terra)">${esc(r.remark)}</div>`:''}</td><td><input value="${esc(r.topic)}" data-r="${i}|topic"></td><td><textarea data-r="${i}|sub" style="min-height:60px">${esc(r.sub)}</textarea></td><td><textarea data-r="${i}|tlo" style="min-height:90px" placeholder="One TLO per line">${esc((r.tlo||[]).join('\n'))}</textarea></td></tr>`).join('')}</tbody></table></div>`;
+  }
+  $('#view').innerHTML=`<div class="ptitle"><h2>${W.id?'Edit scheme of work':'Scheme of Work Generator'}</h2><span class="pill">Subject Coordinator · Year ${W.year}</span></div>
+   <div class="steps">${steps.map(([k,l])=>`<button data-step="${k}" class="${String(wStep)===k?'on':+k<wStep?'done':''}"><i>${+k<wStep?'✓':k}</i>${l}</button>`).join('')}</div>${body}
+   <div class="navrow">${wStep>1?`<button class="btn" data-step="${wStep-1}">← Back</button>`:'<span></span>'}${wStep<5?`<button class="btn pri" id="w_next">Next →</button>`:`<span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="w_word">Download Word</button><button class="btn amb" id="w_pub">${W.id?'Save changes':'Save &amp; publish'}</button></span>`}</div>`;
+  bindW();
+}
+function collectW1(){W.department=$('#w_dept').value;W.unit=clean($('#w_unit').value).toUpperCase();W.subject=clean($('#w_subj').value).toUpperCase();W.clo=lines($('#w_clo').value);W.refs=lines($('#w_refs').value);W.hodName=clean($('#w_hn').value);W.hodPost=clean($('#w_hp').value)}
+async function leaveStep(to){
+  if(wStep===1){collectW1();if(!W.subject||!W.unit)throw new Error('Fill in the unit and subject first.');
+    S.subjects=await api('saveSubject',{subject:W.subject,programme:W.programme,department:W.department,unit:W.unit,clo:W.clo,refs:W.refs,hodName:W.hodName,hodPost:W.hodPost});
+    if(!W.topics){const syl=await api('getSyllabus',{subject:W.subject});W.topics=syl.topics||[]}}
+  if(wStep===2||wStep===3){if(to>2&&!W.topics.length)throw new Error('Add at least one topic first.');await api('saveSyllabus',{subject:W.subject,topics:W.topics})}
+  if(wStep===4){W.batch=clean($('#w_batch').value)}
+  if(to===5&&wStep!==5) W.rows=[];
+  wStep=to;render();window.scrollTo(0,0);
+}
+function bindW(){
+  const V=$('#view');
+  V.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>{const to=+b.dataset.step;if(to>wStep+1&&!W.id)return toast('Finish the steps in order.');run(b,()=>leaveStep(to))});
+  const nx=$('#w_next');if(nx) nx.onclick=()=>run(nx,()=>leaveStep(wStep+1));
+  if(wStep===1){
+    V.querySelectorAll('[data-prog]').forEach(b=>b.onclick=()=>{collectW1();W.programme=b.dataset.prog;render()});
+    $('#w_dept').onchange=()=>{collectW1();render()};
+    $('#w_subj').onchange=()=>{const s=S.subjects.find(x=>x.subject===clean($('#w_subj').value).toUpperCase());if(s){Object.assign(W,{subject:s.subject,programme:s.programme,department:s.department,unit:s.unit,clo:s.clo||[],refs:s.refs||[],hodName:s.hodName||'',hodPost:s.hodPost||'',topics:null});render()}};
+  }
+  if(wStep===2){
+    bindAI(V.querySelector('[data-aigroup="syl"]'),()=>sylPrompt(W.subject));
+    $('#w_read').onclick=()=>{const R=parsePasted($('#w_paste').value);if(!R)return toast('No table recognised in the pasted text.');
+      const h=R[0].map(x=>x.toLowerCase()),ix=k=>h.findIndex(x=>x.includes(k)),iN=ix('no'),iT=ix('topic'),iS=ix('sub'),iW=ix('week');
+      W.topics=R.slice(1).map(r=>({no:r[iN]||'',title:r[iT>=0?iT:0]||'',subs:r[iS]||'',sug:r[iW]||'',weeks:+(String(r[iW]||'').replace(/\D/g,''))||0,sem:''}));toast(W.topics.length+' topics read.');render()};
+    V.querySelectorAll('[data-t]').forEach(el=>el.oninput=()=>{const [i,k]=el.dataset.t.split('|');W.topics[i][k]=el.value});
+    V.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{W.topics.splice(+b.dataset.del,1);render()});
+    $('#w_add').onclick=()=>{W.topics.push({no:'',title:'New topic',subs:'',weeks:1,sem:''});render()};
+  }
+  if(wStep===3){
+    V.querySelectorAll('[data-year]').forEach(b=>b.onclick=()=>{W.year=+b.dataset.year;W.semester='';render()});
+    V.querySelectorAll('[data-a]').forEach(el=>el.onchange=()=>{const [i,k]=el.dataset.a.split('|');W.topics[i][k]=k==='weeks'?Math.max(0,+el.value||0):el.value;render()});
+    V.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>{const [i,d]=b.dataset.mv.split('|').map(Number),j=i+d;if(j<0||j>=W.topics.length)return;[W.topics[i],W.topics[j]]=[W.topics[j],W.topics[i]];render()});
+  }
+  if(wStep===4){
+    $('#w_term').onchange=e=>{W.termId=e.target.value;W.semester=semFor(W.termId,W.year);W.batch=clean($('#w_batch').value);render()};
+    $('#w_sem').onchange=e=>{W.semester=e.target.value};
+  }
+  if(wStep===5){
+    bindAI(V.querySelector('[data-aigroup="tlo"]'),()=>tloPrompt(W.subject,W.rows));
+    V.querySelectorAll('[data-r]').forEach(el=>el.oninput=()=>{const [i,k]=el.dataset.r.split('|');W.rows[i][k]=k==='tlo'?lines(el.value):el.value});
+    $('#w_regen').onclick=()=>{const term=S.terms.find(t=>t.id===W.termId);if(term){W.rows=buildRows(W.topics,W.semester,term,W.rows);toast('Regenerated. TLOs kept where the week and topic are the same.');render()}};
+    $('#w_tloread').onclick=()=>{const R=parsePasted($('#w_tlo').value);if(!R)return toast('No table recognised.');let n=0;
+      for(const r of R){const w=parseInt(String(r[0]).replace(/\D/g,''));const row=W.rows.find(x=>x.week===w);if(row&&r.length>1){row.tlo=r.slice(1).filter(Boolean);n++}}toast(`TLOs filled in for ${n} weeks.`);render()};
+    const rec=()=>{const t=S.terms.find(x=>x.id===W.termId);return {id:W.id,subject:W.subject,programme:W.programme,department:W.department,unit:W.unit,year:String(W.year),semester:W.semester,batch:W.batch,termId:W.termId,termLabel:t?t.label:'',rows:W.rows}};
+    $('#w_word').onclick=()=>sowDocx(Object.assign(rec(),{coordinatorName:S.me.name}),subjOf(W.subject));
+    $('#w_pub').onclick=e=>run(e.target,async()=>{const r=await api('saveSOW',rec());W.id=r.id;toast(`Published. Every ${W.subject} lecturer with a Year ${W.year} class can now use it.`,4500);L={sowId:r.id};W=null;go('sowview')});
+  }
+}
+
+/* ================= LESSON PLAN GENERATOR ================= */
+async function startLP(sowId){L={sowId,step:2};go('lp')}
+async function vLP(){
+  if(!L) L={step:1};
+  const steps=[['1','Scheme of work'],['2','My timetable'],['3','Class & week']];
+  const head=`<div class="ptitle"><h2>Lesson Plan Generator</h2></div><div class="steps">${steps.map(([k,l])=>`<button data-ls="${k}" class="${String(L.step)===k?'on':+k<L.step?'done':''}"><i>${+k<L.step?'✓':k}</i>${l}</button>`).join('')}</div>`;
+  $('#view').innerHTML=head+'<p class="mute">Loading…</p>';
+  try{
+    if(L.sowId&&(!L.sow||L.sow.id!==L.sowId)) L.sow=await api('getSOW',{id:L.sowId});
+    const tt=await ensureTT();
+    let body='';
+    if(L.step===1){
+      const all=await api('listSOW',{}), mine=all.filter(s=>s.unit===S.me.unit), list=L.all?all:(mine.length?mine:all);
+      body=`<div class="chips" style="margin-bottom:12px"><button class="chip ${L.all?'':'on'}" data-all="0">My unit${S.me.unit?' · '+esc(S.me.unit):''}</button><button class="chip ${L.all?'on':''}" data-all="1">All schemes of work</button></div>
+      <div class="sowpick">${list.map(s=>`<button data-pick="${esc(s.id)}" class="${s.id===L.sowId?'on':''}"><span><b>${esc(s.subject)}</b><br><span class="sm mute">Year ${esc(s.year)} · Semester ${esc(s.semester)} · ${esc(s.termLabel)} · ${s.weeks} weeks · ${esc(s.coordinatorName)}</span></span><span class="pill ${s.programme==='FET'?'fet':'ib'}">${esc(s.programme)}</span></button>`).join('')||'<div class="empty">No schemes of work yet. Ask your Subject Coordinator to publish one.</div>'}</div>`;
+    } else if(L.step===2){
+      body=ttEditor(tt,true);
+    } else {
+      body=await lpStep3();
+    }
+    $('#view').innerHTML=head+body+(L.step<3?`<div class="navrow">${L.step>1?'<button class="btn" data-ls="'+(L.step-1)+'">← Back</button>':'<span></span>'}<button class="btn pri" id="l_next">Next →</button></div>`:'');
+    bindLP();
+  }catch(e){$('#view').innerHTML=head+`<div class="empty">${esc(e.message)}</div>`}
+}
+function bindLP(){
+  const V=$('#view');
+  V.querySelectorAll('[data-ls]').forEach(b=>b.onclick=()=>{const to=+b.dataset.ls;if(to>1&&!L.sowId)return toast('Choose a scheme of work first.');if(to===3&&!(S.tt&&S.tt.slots.length))return toast('Add your timetable first.');L.step=to;vLP()});
+  V.querySelectorAll('[data-all]').forEach(b=>b.onclick=()=>{L.all=b.dataset.all==='1';vLP()});
+  V.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{L.sowId=b.dataset.pick;L.sow=null;V.querySelectorAll('[data-pick]').forEach(x=>x.classList.toggle('on',x===b))});
+  const nx=$('#l_next');
+  if(nx) nx.onclick=()=>run(nx,async()=>{
+    if(L.step===1){if(!L.sowId)throw new Error('Choose a scheme of work first.');L.sow=await api('getSOW',{id:L.sowId});if(L.sow.programme==='FET')throw new Error('The FET lesson plan template is coming soon. For now this generator makes IB lesson plans.');L.step=2;return vLP()}
+    if(L.step===2){await saveTT();if(!S.tt.slots.length)throw new Error('Add at least one lesson to your timetable.');L.step=3;return vLP()}
+  });
+  if(L.step===2) bindTT(V);
+  if(L.step===3) bindStep3(V);
+}
+
+/* ---------- timetable editor (used in LP step 2 and My timetable) ---------- */
+function ttEditor(tt){
+  return `<div class="two"><div class="card"><h3>My classes</h3><p class="sm mute" style="margin-top:0">Class size and year are used for the lesson plan and the AI prompt.</p>
+    <div id="tt_cls">${tt.classes.map((c,i)=>`<div class="grid2" style="grid-template-columns:repeat(3,minmax(0,1fr));align-items:end"><div><label class="f">Class</label><input value="${esc(c.cls)}" data-c="${i}|cls"></div><div><label class="f">Students</label><input type="number" min="1" value="${esc(c.size)}" data-c="${i}|size"></div><div><label class="f">Year</label><select data-c="${i}|year">${[1,2].map(y=>`<option value="${y}" ${+c.year===y?'selected':''}>Year ${y}</option>`).join('')}</select></div></div>`).join('')||'<p class="mute">No classes yet.</p>'}</div>
+    <button class="btn sm" id="tt_addc" style="margin-top:10px">+ Add class</button></div>
+   <div class="card"><h3>Read it from your aSc timetable PDF</h3><p class="sm mute" style="margin-top:0">Choose an AI tool, attach your aSc timetable PDF, paste the prompt, then paste the table it gives below.</p>
+    ${aiButtons('tt')}<textarea id="tt_paste" placeholder="Paste the timetable table from the AI here…" style="min-height:80px"></textarea><button class="btn amb" id="tt_read" style="width:100%;margin-top:8px">Read the timetable</button></div></div>
+   <div class="card" style="margin-top:14px"><div class="sechead"><h3 style="margin:0;flex:1">Lessons each week</h3><button class="btn sm" id="tt_adds">+ Add lesson</button></div>
+    <div class="scroll"><table class="stack"><thead><tr><th>Day</th><th>Start</th><th>End</th><th>Class</th><th></th></tr></thead><tbody>
+    ${tt.slots.map((s,i)=>`<tr><td><select data-s="${i}|day">${[1,2,3,4,5].map(d=>`<option value="${d}" ${+s.day===d?'selected':''}>${DAYS[d]}</option>`).join('')}</select></td><td><input type="time" value="${esc(s.s)}" data-s="${i}|s"></td><td><input type="time" value="${esc(s.e)}" data-s="${i}|e"></td><td><select data-s="${i}|cls">${tt.classes.map(c=>`<option ${c.cls===s.cls?'selected':''}>${esc(c.cls)}</option>`).join('')}</select></td><td><button class="btn sm ghost" data-sdel="${i}" aria-label="Remove lesson">✕</button></td></tr>`).join('')}</tbody></table></div>
+    ${tt.slots.length?'':'<p class="mute">No lessons yet.</p>'}</div>`;
+}
+function bindTT(V){
+  const tt=S.tt;
+  bindAI(V.querySelector('[data-aigroup="tt"]'),()=>ttPrompt(S.me.name));
+  V.querySelectorAll('[data-c]').forEach(el=>el.onchange=()=>{const [i,k]=el.dataset.c.split('|');tt.classes[i][k]=k==='cls'?clean(el.value).toUpperCase():+el.value;rerenderTT()});
+  V.querySelectorAll('[data-s]').forEach(el=>el.onchange=()=>{const [i,k]=el.dataset.s.split('|');tt.slots[i][k]=k==='day'?+el.value:el.value});
+  V.querySelectorAll('[data-sdel]').forEach(b=>b.onclick=()=>{tt.slots.splice(+b.dataset.sdel,1);rerenderTT()});
+  $('#tt_addc').onclick=()=>{tt.classes.push({cls:'',size:20,year:1});rerenderTT()};
+  $('#tt_adds').onclick=()=>{if(!tt.classes.length)return toast('Add a class first.');tt.slots.push({day:1,s:'08:00',e:'08:50',cls:tt.classes[0].cls});rerenderTT()};
+  $('#tt_read').onclick=()=>{const R=parsePasted($('#tt_paste').value);if(!R)return toast('No table recognised.');
+    const h=R[0].map(x=>x.toLowerCase()),ix=k=>h.findIndex(x=>x.includes(k)),iD=ix('day'),iS=ix('start'),iE=ix('end'),iC=ix('class');
+    const dn=d=>{const k=String(d).toLowerCase().slice(0,3);return {mon:1,tue:2,wed:3,thu:4,fri:5,isn:1,sel:2,rab:3,kha:4,jum:5}[k]||0};
+    const hm=t=>{const m=String(t).match(/(\d{1,2})[:.](\d{2})/);return m?`${m[1].padStart(2,'0')}:${m[2]}`:''};
+    const slots=R.slice(1).map(r=>({day:dn(r[iD]),s:hm(r[iS]),e:hm(r[iE]),cls:clean(r[iC]).toUpperCase()})).filter(s=>s.day&&s.s&&s.e&&s.cls);
+    if(!slots.length)return toast('No lessons found in the table.');
+    tt.slots=slots;for(const c of [...new Set(slots.map(s=>s.cls))]) if(!tt.classes.some(x=>x.cls===c)) tt.classes.push({cls:c,size:20,year:1});
+    toast(`${slots.length} lessons read. Check class sizes and years.`);rerenderTT()};
+}
+function rerenderTT(){if(view==='tt')vTT();else vLP()}
+async function saveTT(){S.tt.classes=S.tt.classes.filter(c=>c.cls);await api('saveTimetable',{classes:S.tt.classes,slots:S.tt.slots})}
+async function vTT(){
+  await ensureTT();
+  $('#view').innerHTML=`<div class="ptitle"><h2>My timetable</h2><button class="btn pri" id="tt_save">Save timetable</button></div><p class="mute" style="margin-top:-8px">Update it once a semester. Lesson plan dates and times come from here and the scheme of work weeks.</p>${ttEditor(S.tt)}`;
+  bindTT($('#view'));
+  $('#tt_save').onclick=e=>run(e.target,async()=>{await saveTT();toast('Timetable saved.')});
+}
+
+/* ---------- step 3: class & week ---------- */
+function sessionsFor(row,cls){
+  return (S.tt.slots||[]).filter(s=>s.cls===cls).sort((a,b)=>a.day-b.day||a.s.localeCompare(b.s)).map(s=>({date:fmtD(isoD(addD(row.mula,s.day-1))),time:fmtT(s.s,s.e)}));
+}
+function newPlan(cls,week,part){
+  const sow=L.sow, subj=subjOf(sow.subject), c=S.tt.classes.find(x=>x.cls===cls)||{size:''}, rows=sow.rows.filter(r=>r.week===week), row=rows[part]||rows[0];
+  let sess=sessionsFor(row,cls); if(rows.length>1) sess=sess.filter((_,j)=>Math.min(j,rows.length-1)===part);
+  const p={subject:sow.subject,sowId:sow.id,cls,size:c.size,week:String(week),part,semester:sow.semester,topic:row.topic,subtopic:row.sub,tlo:[...(row.tlo||[])],clo:subj.clo||[],refs:subj.refs||[],hodName:subj.hodName||'',hodPost:subj.hodPost||'',
+    prepName:S.me.name,prepPost:S.me.post||'',prepDate:fmtD(isoD(addD(row.mula,-3))),sessions:sess,prior:'',eu:'',d1:'',d2:'',d3:'',tok:'',cas:'',lang:'',res:'',afl:'',worked:'',action:''};
+  p.ticks=suggest(p);return p;
+}
+async function lpStep3(){
+  const sow=L.sow, cl=S.tt.classes, wk=sow.rows.filter(r=>r.week).map(r=>r.week).filter((w,i,a)=>a.indexOf(w)===i);
+  if(!L.cls||!cl.some(c=>c.cls===L.cls)) L.cls=(cl.find(c=>+c.year===+sow.year)||cl[0]||{}).cls;
+  const t=new Date();t.setHours(0,0,0,0);
+  const now=sow.rows.find(r=>r.week&&isoD(r.mula)<=t&&t<=isoD(addD(r.mula,6)));
+  if(!wk.includes(L.week)) L.week=now?now.week:wk[0];
+  const rows=sow.rows.filter(r=>r.week===L.week); if(!(L.part<rows.length)) L.part=0;
+  const plans=await api('listPlans'), have=plans.find(p=>p.sowId===sow.id&&p.cls===L.cls&&+p.week===+L.week&&+p.part===+L.part);
+  const d=newPlan(L.cls,L.week,L.part);
+  return `<div class="gen"><div class="card">
+    <p class="sm mute" style="margin-top:0"><b style="color:var(--ink)">${esc(sow.subject)}</b> · Year ${esc(sow.year)} · Semester ${esc(sow.semester)} · ${esc(sow.termLabel)}</p>
+    <label class="f">Class</label><div class="chips">${cl.map(c=>`<button class="chip ${c.cls===L.cls?'on':''}" data-cls="${esc(c.cls)}">${esc(c.cls)}<small>${c.size} students · Year ${c.year}${+c.year!==+sow.year?' · other year':''}</small></button>`).join('')}</div>
+    <label class="f">Week${now?` · this week is Week ${now.week}`:''}</label>
+    <div class="wkrow"><button data-wstep="-1" aria-label="Earlier weeks">‹</button><div class="wks" id="wks">${wk.map(w=>{const r=sow.rows.find(x=>x.week===w);return `<button class="chip ${w===L.week?'on':''}" data-wk="${w}">Week ${w}<small>${wkDates(r)}</small></button>`}).join('')}</div><button data-wstep="1" aria-label="Later weeks">›</button></div>
+    ${rows.length>1?`<label class="f">This week has ${rows.length} topics</label><div class="chips">${rows.map((r,i)=>`<button class="chip ${i===L.part?'on':''}" data-part="${i}">Plan ${'ab'[i]}<small>${esc(r.topic)}</small></button>`).join('')}</div>`:''}
+    <div class="sum"><p class="t">${esc(d.topic)}</p><div class="sm">${esc(d.subtopic)}</div>
+     <ul>${d.sessions.map(x=>`<li>${esc(x.date)}, ${esc(x.time)}</li>`).join('')||`<li>No lessons for ${esc(L.cls)} in your timetable</li>`}<li>${d.tlo.length?d.tlo.length+' topic learning outcomes from the scheme of work':'No TLOs yet: the AI step will suggest them'}</li>${rows[L.part]&&rows[L.part].remark?`<li style="color:var(--terra)">${esc(rows[L.part].remark)}</li>`:''}</ul></div>
+    <button class="btn amb go" id="l_gen">${have?'Open my lesson plan':'Generate lesson plan'}</button>
+    ${have?'<button class="btn" id="l_regen" style="width:100%;margin-top:8px">Start again from the scheme of work</button>':''}
+   </div><div class="paperwrap"><div class="paper" style="box-shadow:0 18px 40px #0002;border:1px solid var(--line)">${planHTML(d,{short:1})}</div></div></div>`;
+}
+function bindStep3(V){
+  V.querySelectorAll('[data-cls]').forEach(b=>b.onclick=()=>{L.cls=b.dataset.cls;L.part=0;vLP()});
+  V.querySelectorAll('[data-wk]').forEach(b=>b.onclick=()=>{L.week=+b.dataset.wk;L.part=0;vLP()});
+  V.querySelectorAll('[data-part]').forEach(b=>b.onclick=()=>{L.part=+b.dataset.part;vLP()});
+  V.querySelectorAll('[data-wstep]').forEach(b=>b.onclick=()=>$('#wks').scrollBy({left:+b.dataset.wstep*320,behavior:'smooth'}));
+  const on=$('#wks .on');if(on)$('#wks').scrollLeft=on.offsetLeft-$('#wks').offsetLeft-60;
+  const id=[S.me.staffNo,L.sow.id,L.cls,L.week,L.part].join('|');
+  $('#l_gen').onclick=e=>run(e.target,async()=>{try{const r=await api('getPlan',{id});P={id,data:r.data}}catch(err){const d=newPlan(L.cls,L.week,L.part);await api('savePlan',{id,sowId:L.sow.id,cls:L.cls,week:L.week,part:L.part,data:d});P={id,data:d}}go('edit')});
+  if($('#l_regen')) $('#l_regen').onclick=e=>run(e.target,async()=>{const d=newPlan(L.cls,L.week,L.part);await api('savePlan',{id,sowId:L.sow.id,cls:L.cls,week:L.week,part:L.part,data:d});P={id,data:d};go('edit')});
+}
+async function openPlan(id){try{const r=await api('getPlan',{id});P={id,data:r.data};L={sowId:r.sowId,step:3,cls:r.cls,week:+r.week,part:+r.part};go('edit')}catch(e){toast(e.message)}}
+
+/* ---------- plan editor ---------- */
+function vEdit(){
+  const p=P.data;
+  const ta=(k,h,hint)=>`<label class="f" for="x_${k}">${h}</label><textarea id="x_${k}" data-k="${k}">${esc(p[k])}</textarea>${hint?`<div class="hint">${hint}</div>`:''}`;
+  const cbs=CB.map(([g,h,opts])=>`<div class="card"><h3>${esc(h)}</h3><div class="cbs">${opts.map(([k,l])=>`<label><input type="checkbox" data-cb="${k}" ${p.ticks[k]?'checked':''}>${esc(l)}</label>`).join('')}</div>
+    ${g==='L'?ta('d1','Details (teaching)','What the lecturer does')+ta('d2','Details (learning)','What students do'):''}${g==='P'?ta('d3','Details','Flow of each session'):''}${g==='K'?ta('tok','TOK note',''):''}${g==='C'?ta('cas','CAS note',''):''}${g==='G'?ta('lang','Details',''):''}</div>`).join('');
+  $('#view').innerHTML=`<a href="#lp" class="crumb" id="back">← Class &amp; week</a>
+  <div class="edtop"><h2>${esc(p.cls)} · Week ${esc(p.week)}${+p.part?' (Plan b)':''}</h2><div class="acts"><button class="btn one" id="one">Copy for OneNote</button><button class="btn" id="dl">Download Word</button><button class="btn" id="pv">Full preview</button></div></div>
+  <div class="ed"><div>
+   <div class="card"><h3>Class details <span class="auto">● from the scheme of work and your timetable</span></h3>
+    <div class="grid2"><div><label class="f">Course/Subject</label><input value="${esc(p.subject)}" disabled></div><div><label class="f" for="x_semester">Semester</label><input id="x_semester" data-k="semester" value="${esc(p.semester)}"></div></div>
+    <label class="f" for="x_topic">Topic</label><input id="x_topic" data-k="topic" value="${esc(p.topic)}">
+    <label class="f" for="x_subtopic">Sub-topic</label><textarea id="x_subtopic" data-k="subtopic" style="min-height:60px">${esc(p.subtopic)}</textarea>
+    <label class="f">Sessions</label><div class="sess">${p.sessions.map(s=>`<span class="pill" style="font-size:13px;padding:8px 12px">${esc(s.date)} · ${esc(s.time)}</span>`).join('')||'<span class="mute sm">No sessions</span>'}</div></div>
+   <div class="card"><h3>Learning outcomes</h3>
+    <label class="f">Course Learning Outcomes</label><ol class="sm" style="margin:4px 0 0;padding-left:20px">${p.clo.map(x=>`<li>${esc(x)}</li>`).join('')||'<li class="mute">Not set for this subject</li>'}</ol>
+    <label class="f" for="x_tlo">Topic Learning Outcomes</label><textarea id="x_tlo" data-k="tlo" style="min-height:130px" placeholder="No TLOs in the scheme of work. The AI step will suggest them.">${esc(p.tlo.join('\n'))}</textarea><div class="hint">One per line. Numbers are added for you.</div>
+    ${ta('prior','Discovery of Prior Knowledge','One question per line')}${ta('eu','Essential Understandings','One paragraph per line')}</div>
+   ${cbs}
+   <div class="card"><h3>References &amp; resources</h3><label class="f">References</label><ol class="sm" style="margin:4px 0 0;padding-left:20px">${p.refs.map(x=>`<li>${esc(x)}</li>`).join('')||'<li class="mute">Not set for this subject</li>'}</ol>
+    ${ta('res','Resources','One per line')}${ta('afl','Assessment for Learning','')}</div>
+   <div class="card"><h3>Reflection</h3>${ta('worked','What worked well / what didn\'t','Can be filled in after class')}${ta('action','Action Plan','')}
+    <label class="f" for="x_prepDate">Prepared by — date</label><input id="x_prepDate" data-k="prepDate" value="${esc(p.prepDate)}"></div>
+  </div>
+  <aside class="side">
+   <div class="card" style="border-color:var(--amber)"><h3>Complete with AI</h3>
+    <p class="sm mute" style="margin:0">The system filled in what it knows from the scheme of work and your timetable. Choose an AI tool: the prompt is copied and the tool opens. Paste its reply here to fill in the rest.</p>
+    ${aiButtons('lp')}
+    <textarea id="paste" placeholder="Paste the AI reply here…"></textarea>
+    <button class="btn amb" id="fill" style="width:100%;margin-top:8px">Fill in the plan from the reply</button></div>
+   <div class="card" style="margin-top:14px"><h3>Preview</h3><div class="hint" id="saved" style="margin-top:-4px">Saved</div>
+    <div class="prevbox"><div class="paper" id="live"></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn sm" id="pr">Print / PDF</button></div></div>
+  </aside></div>`;
+  const V=$('#view');let lt=null,st=null;
+  const live=()=>{$('#live').innerHTML=planHTML(p)};
+  const save=()=>{$('#saved').textContent='Saving…';clearTimeout(lt);lt=setTimeout(live,250);clearTimeout(st);st=setTimeout(async()=>{try{await api('savePlan',{id:P.id,sowId:p.sowId,cls:p.cls,week:p.week,part:p.part,data:p});$('#saved').textContent='Saved'}catch(e){$('#saved').textContent='Not saved: '+e.message}},1500)};
+  live();
+  V.querySelectorAll('[data-k]').forEach(el=>el.oninput=()=>{const k=el.dataset.k;p[k]=k==='tlo'?lines(el.value):el.value;save()});
+  V.querySelectorAll('[data-cb]').forEach(el=>el.onchange=()=>{p.ticks[el.dataset.cb]=el.checked;save()});
+  bindAI(V.querySelector('[data-aigroup="lp"]'),()=>lpPrompt(p));
+  $('#fill').onclick=()=>{const n=parseAI($('#paste').value,p);if(!n)return toast('Reply format not recognised. Make sure headings such as PRIOR_KNOWLEDGE: are there.',4500);save();toast(`${n} sections filled in from the AI reply.`);vEdit()};
+  $('#back').onclick=e=>{e.preventDefault();L=L||{};L.step=3;go('lp')};
+  $('#one').onclick=()=>copyOneNote(p);$('#pv').onclick=()=>fullPreview(p);
+  $('#dl').onclick=async e=>run(e.target,async()=>saveBlob(await buildDocx(p),lpFile(p)));
+  $('#pr').onclick=()=>{$('#printv').innerHTML=planHTML(p);try{window.print()}catch(e){}setTimeout(()=>toast('If no print window appears here, use Download Word and save as PDF.',4500),600)};
+}
+
+/* ================= ADMIN ================= */
+function vAdmin(){
+  $('#view').innerHTML=`<div class="ptitle"><h2>Admin</h2></div><div class="two"><div class="card"><h3>Reset a lecturer's PIN</h3><p class="sm mute" style="margin-top:0">They create a new PIN the next time they sign in.</p>
+   <label class="f" for="rp">Staff number</label><input id="rp" inputmode="numeric"><button class="btn pri" id="rpb" style="margin-top:12px">Reset PIN</button></div>
+   <div class="card"><h3>Staff, departments and units</h3><p class="sm" style="margin-top:0">Add lecturers in the <b>Staff</b> tab of the Google Sheet: staff number, name, post, department, unit, and role (admin or user). Leave the PIN columns empty.</p><p class="sm mute">The KMB Calendar link is in the Settings tab (CALENDAR_API).</p></div></div>`;
+  $('#rpb').onclick=e=>run(e.target,async()=>{await api('resetPin',{staffNo:clean($('#rp').value)});toast('PIN reset.')});
+}
+
+/* ================= INSTALL (PWA) ================= */
+try{
+  const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+  if('serviceWorker' in navigator&&location.protocol==='https:'&&!DEMO) navigator.serviceWorker.register('sw.js').catch(()=>{});
+  let ev=null;
+  addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e;if(!standalone)$('#inst').classList.remove('hide')});
+  $('#inst').onclick=async()=>{if(ev){ev.prompt();await ev.userChoice;ev=null;$('#inst').classList.add('hide')}};
+  if(!standalone&&/iphone|ipad/i.test(navigator.userAgent)) $('#iosTip').classList.remove('hide');
+}catch(e){}
+
+/* ================= START ================= */
+if(DEMO) $('#demonote').classList.remove('hide');
+(async()=>{if(TOKEN){try{if(DEMO)Mock.me();await enter(null)}catch(e){signOut()}}})();
+
+}
+</script>
+</body>
+</html>
