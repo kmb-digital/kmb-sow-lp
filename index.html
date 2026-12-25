@@ -185,6 +185,7 @@ main{padding:24px 0 48px}main.flush{padding-top:0}
 .wks .chip{flex:none;scroll-snap-align:start;min-width:100px}
 .wkrow{display:flex;gap:8px;align-items:center}.wkrow .wks{flex:1}
 .wkrow>button{flex:none;width:44px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+.tchs{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:8px}.tch{display:flex;gap:10px;align-items:center;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer;font-size:14px}.tch input{width:18px;height:18px;flex:none;margin:0;accent-color:#1b3b6f}.tch:has(input:checked){border-color:#1b3b6f;font-weight:600}
 .sum{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}.sum .t{font-family:Georgia,serif;font-size:21px;line-height:1.2;margin:0 0 4px}
 .sum ul{margin:8px 0 0;padding-left:18px;font-size:14px;color:var(--mute)}
 .go{width:100%;min-height:54px;font-size:17px;margin-top:16px}
@@ -736,9 +737,10 @@ const BM_SYL=[
 
 const Mock = {
   db(){
-    let d=LS.get('db',null); if(d&&d.v===7) return d;
-    d={v:7,
+    let d=LS.get('db',null); if(d&&d.v===8) return d;
+    d={v:8,
       Staff:[
+             {staffNo:'100235',name:'DR AZLINDA BINTI SHAFIE',post:'DS Teacher',department:'SOCIAL SCIENCES',unit:'DIGITAL SOCIETY',role:'user',pin:''},{staffNo:'100236',name:'FARA AI’NI BINTI JAMAL',post:'DS Teacher',department:'SOCIAL SCIENCES',unit:'DIGITAL SOCIETY',role:'user',pin:''},
              {staffNo:'100901',name:'ENCIK MUHAMAD ZAHIRUDIN BIN MOHTAR',post:'HOD',department:'SOCIAL SCIENCES',unit:'ECONOMICS',role:'user',pin:''},{staffNo:'100902',name:'SAMPLE HOD SCIENCE',post:'HOD',department:'SCIENCE',unit:'BIOLOGY',role:'user',pin:''},{staffNo:'100903',name:'SAMPLE HOD MATHEMATICS',post:'HOD',department:'MATHEMATICS',unit:'MATHEMATICS',role:'user',pin:''},{staffNo:'100904',name:'SAMPLE HOD LANGUAGE',post:'HOD',department:'LANGUAGE DEPARTMENT',unit:'ENGLISH B',role:'user',pin:''},{staffNo:'100234',name:'SURYANI BINTI SULONG',post:'DS Teacher',department:'SOCIAL SCIENCES',unit:'DIGITAL SOCIETY',role:'admin',pin:''},
              {staffNo:'100611',name:'AHMAD FARID BIN ISMAIL',post:'Business Management Lecturer',department:'SOCIAL SCIENCES',unit:'BUSINESS MANAGEMENT',role:'user',pin:''},
              {staffNo:'100642',name:'SITI HAJAR BINTI OMAR',post:'Economics Lecturer',department:'SOCIAL SCIENCES',unit:'ECONOMICS',role:'user',pin:''}],
@@ -768,7 +770,7 @@ const Mock = {
   now(){const d=new Date();return `${iso(d)} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`},
   login(p){const d=Mock.db(),r=d.Staff.find(s=>s.staffNo===String(p.staffNo).trim());if(!r)throw new Error('Staff number not found. Ask the Digitalization Unit to add you.');if(!r.pin)return {needPin:true,name:r.name};if(String(p.pin)!==r.pin)throw new Error('Wrong PIN.');LS.set('demoMe',r.staffNo);return {token:'demo',me:Mock.pub(r)}},
   setPin(p){const d=Mock.db(),r=d.Staff.find(s=>s.staffNo===String(p.staffNo).trim());if(!r)throw new Error('Staff number not found.');if(r.pin)throw new Error('A PIN is already set.');if(!/^\d{4,6}$/.test(String(p.pin||'')))throw new Error('PIN must be 4 to 6 digits.');r.pin=String(p.pin);Mock.save(d);LS.set('demoMe',r.staffNo);return {token:'demo',me:Mock.pub(r)}},
-  meta(){const d=Mock.db();return {me:Mock.pub(Mock.me()),subjects:d.Subjects,departments:d.Staff.filter(s=>/\bHOD\b/i.test(s.post)).map(s=>({department:s.department,hodName:s.name})),units:d.Staff.map(s=>({department:s.department,unit:s.unit})),staffCount:d.Staff.length,fetTemplate:'coming'}},
+  meta(){const d=Mock.db();return {me:Mock.pub(Mock.me()),subjects:d.Subjects,departments:d.Staff.filter(s=>/\bHOD\b/i.test(s.post)).map(s=>({department:s.department,hodName:s.name})),teachers:d.Staff.map(s=>({name:s.name,department:s.department,unit:s.unit})),units:d.Staff.map(s=>({department:s.department,unit:s.unit})),staffCount:d.Staff.length,fetTemplate:'coming'}},
   calendar(){return CAL_DEMO},
   saveSubject(p){const d=Mock.db(),me=Mock.me();if(!p.subject)throw new Error('Subject name is required.');p.subject=clean(p.subject).toUpperCase();const i=d.Subjects.findIndex(s=>s.subject===p.subject);const rec=Object.assign({},i>=0?d.Subjects[i]:{},p,{updatedBy:me.name,updatedAt:Mock.now()});if(i>=0)d.Subjects[i]=rec;else d.Subjects.push(rec);Mock.save(d);return d.Subjects},
   getSyllabus(p){return Mock.db().Syllabus.find(s=>s.subject===p.subject)||{subject:p.subject,topics:[]}},
@@ -825,7 +827,7 @@ $('#lf').addEventListener('submit',async e=>{
   finally{busy(btn,false)}
 });
 async function enter(me){
-  S.me=me;const m=await api('meta');S.me=m.me;S.subjects=m.subjects;S.hods=m.departments||[];S.units=m.units||[];
+  S.me=me;const m=await api('meta');S.me=m.me;S.subjects=m.subjects;S.hods=m.departments||[];S.units=m.units||[];S.teachers=(m.teachers||[]).map(t=>({name:clean(t.name),unit:clean(t.unit).toUpperCase(),department:clean(t.department).toUpperCase()}));
   $('#login').classList.add('hide');$('#app').classList.remove('hide');go('home');
 }
 function signOut(){TOKEN=null;LS.set('token',null);needPin=false;$('#app').classList.add('hide');$('#login').classList.remove('hide');$('#pinbox').classList.remove('hide');$('#newpin').classList.add('hide');$('#lp').value='';$('#lbtn').textContent='Sign in'}
@@ -909,7 +911,7 @@ const ibKey=subject=>IB_SUBJECTS.find(k=>String(subject).toUpperCase().startsWit
 const levelOf=subject=>/\bHL\b/.test(subject)&&!/\bSL\b/.test(subject)?'HL':'SL';
 function subjFields(s){const i=infoOf(s);return {clo:s.clo||[],refs:s.refs||[],evaluation:i.evaluation||[],resources:i.resources||[]}}
 function newW(){const s=S.subjects.find(x=>x.unit===S.me.unit)||{},ib=ibKey(s.subject||S.me.unit||''),level=levelOf(s.subject||'');
-  return pickIB(Object.assign({id:'',programme:s.programme||'IB',department:s.department||S.me.department||DEPTS[0],unit:s.unit||S.me.unit||'',subject:s.subject||'',ib,level,periods:PERIODS[level],topics:null,year:1,termId:'',semester:'',batch:'',teachers:[S.me.name],room:'',reflect:true,rev:1,last:3,rows:[]},subjFields(s)))}
+  return pickIB(Object.assign({id:'',programme:s.programme||'IB',department:s.department||S.me.department||DEPTS[0],unit:s.unit||S.me.unit||'',subject:s.subject||'',ib,level,periods:PERIODS[level],topics:null,year:1,termId:'',semester:'',batch:'',teachers:null,room:'',reflect:true,rev:1,last:3,rows:[]},subjFields(s)))}
 /* the unit name as written in the Staff tab for this IB subject (full name, first words or initials) */
 const unitsOf=dept=>[...new Set((S.units||[]).filter(u=>String(u.department).trim().toUpperCase()===dept).map(u=>clean(u.unit).toUpperCase()).filter(Boolean))];
 function unitFor(k){const us=unitsOf(SYL_IB[k].dept),ini=k.split(/[^A-Z]+/).filter(w=>w&&w!=='AND').map(w=>w[0]).join('');
@@ -985,7 +987,7 @@ async function vSow(){
      <div><label class="f" for="w_sem">Semester</label><select id="w_sem">${['1','2','3','4'].map(s=>`<option value="${s}" ${s===String(W.semester)?'selected':''}>Semester ${s} (Year ${+s>2?2:1})</option>`).join('')}</select><div class="hint">Usually Semester 2 or 4 for January terms, and 1 or 3 for June terms.</div></div>
      <div><label class="f" for="w_batch">Batch</label><input id="w_batch" value="${esc(W.batch)}" placeholder="e.g. 2026–2028"></div>
      <div><label class="f" for="w_room">Room</label><input id="w_room" value="${esc(W.room)}" placeholder="e.g. Bilik Sumber 4"></div></div>
-     <label class="f" for="w_tch">Teachers for this subject (one per line)</label><textarea id="w_tch" style="min-height:70px">${esc(W.teachers.join('\n'))}</textarea></div>
+     ${teacherPick()}</div>
      ${term?`<div class="scroll" style="margin-top:14px"><table class="stack"><thead><tr><th>Week</th><th>Dates</th><th>Notes</th></tr></thead><tbody>${term.weeks.map(w=>`<tr class="${w.special?'special':''}"><td>${w.week?'Week '+w.week:'—'}</td><td>${wkDates(w)}</td><td>${esc(w.special||w.remark||'')}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No terms found in the calendar.</div>'}`;
   } else {
     await ensureCal();
@@ -1003,7 +1005,18 @@ async function vSow(){
   bindW();
 }
 function collectW1(){if($('#w_dept')){W.department=$('#w_dept').value;W.unit=clean($('#w_unit').value).toUpperCase()}const sj=$('#w_subj');if(sj)W.subject=clean(sj.value).toUpperCase();W.clo=lines($('#w_clo').value);W.refs=lines($('#w_refs').value);W.evaluation=lines($('#w_eval').value);W.resources=lines($('#w_res').value);const p=$('#w_per');if(p)W.periods=Math.max(1,Math.min(10,+p.value||PERIODS[W.level]))}
-function collectW4(){W.batch=clean($('#w_batch').value);W.room=clean($('#w_room').value);W.teachers=lines($('#w_tch').value)}
+/* tick the teachers of this unit (names from the Staff tab); add someone from another unit when needed */
+function teacherPick(){
+  const own=S.teachers.filter(t=>t.unit===W.unit&&t.department===W.department).map(t=>t.name);
+  if(!W.teachers||(W.tUnit&&W.tUnit!==W.unit)) W.teachers=own.includes(S.me.name)||!own.length?[S.me.name]:[];
+  W.tUnit=W.unit;
+  if(!S.teachers.length) return `<label class="f" for="w_tch">Teachers for this subject (one per line)</label><textarea id="w_tch" style="min-height:70px">${esc(W.teachers.join('\n'))}</textarea>`;
+  const show=[...new Set(own.concat(W.teachers))], others=[...new Set(S.teachers.map(t=>t.name))].filter(n=>!show.includes(n)).sort();
+  return `<label class="f">Teachers for this subject</label><div class="tchs">${show.map(n=>`<label class="tch"><input type="checkbox" data-tch="${esc(n)}" ${W.teachers.includes(n)?'checked':''}><span>${esc(n)}</span></label>`).join('')}</div>
+   ${own.length?'':`<div class="hint">No teacher in the Staff tab has the unit ${esc(W.unit)} yet.</div>`}
+   ${others.length?`<label class="f" for="w_tother">Add a teacher from another unit</label><select id="w_tother"><option value="">Choose a name</option>${others.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')}</select>`:''}`;
+}
+function collectW4(){W.batch=clean($('#w_batch').value);W.room=clean($('#w_room').value);const t=$('#w_tch');W.teachers=t?lines(t.value):[...document.querySelectorAll('[data-tch]:checked')].map(c=>c.dataset.tch);const o=$('#w_tother');if(o&&o.value&&!W.teachers.includes(o.value))W.teachers.push(o.value)}
 async function leaveStep(to){
   if(wStep===1){collectW1();if(!W.subject||!W.unit)throw new Error('Choose a subject first, and fill in the unit.');
     S.subjects=await api('saveSubject',{subject:W.subject,programme:W.programme,department:W.department,unit:W.unit,clo:W.clo,refs:W.refs,info:{evaluation:W.evaluation,resources:W.resources}});
@@ -1043,6 +1056,7 @@ function bindW(){
   }
   if(wStep===4){
     $('#w_term').onchange=e=>{W.termId=e.target.value;W.semester=semFor(W.termId,W.year);collectW4();render()};
+    const ot=$('#w_tother');if(ot) ot.onchange=()=>{collectW4();render()};
     $('#w_sem').onchange=e=>{W.semester=e.target.value;W.year=+W.semester>2?2:1;collectW4();render()};
   }
   if(wStep===5){

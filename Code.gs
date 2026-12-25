@@ -59,7 +59,7 @@ function doPost(e) {
 const ACTIONS = {
   meta: (p, me) => {
     const staff = rows_('Staff');
-    return { me: pub_(me), subjects: rows_('Subjects'), departments: hods_(staff), units: units_(staff), staffCount: staff.length, fetTemplate: setting_('FET_TEMPLATE') };
+    return { me: pub_(me), subjects: rows_('Subjects'), departments: hods_(staff), units: units_(staff), teachers: staff.filter(s => s.name).map(s => ({ name: s.name, department: s.department, unit: s.unit })), staffCount: staff.length, fetTemplate: setting_('FET_TEMPLATE') };
   },
   calendar: () => calendar_(),
   saveSubject: (p, me) => {
