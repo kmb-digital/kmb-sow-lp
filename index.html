@@ -982,7 +982,7 @@ async function vSow(){
     const term=S.terms.find(t=>t.id===W.termId);
     body=`<div class="card"><h3>Teaching weeks from the KMB Calendar</h3>${DEMO?'<p class="sm" style="color:var(--terra);font-weight:600;margin-top:0">Preview: sample calendar in the same shape as the KMB Calendar. The live system reads it directly.</p>':''}
      <div class="grid2"><div><label class="f" for="w_term">Term</label><select id="w_term">${S.terms.map(t=>`<option value="${t.id}" ${t.id===W.termId?'selected':''}>${t.label} · ${t.teach} teaching weeks</option>`).join('')}</select></div>
-     <div><label class="f" for="w_sem">Semester</label><select id="w_sem">${[W.year*2-1,W.year*2].map(String).map(s=>`<option ${s===W.semester?'selected':''}>${s}</option>`).join('')}</select><div class="hint">Set from the term: January terms are even semesters, June terms odd.</div></div>
+     <div><label class="f" for="w_sem">Semester</label><select id="w_sem">${['1','2','3','4'].map(s=>`<option value="${s}" ${s===String(W.semester)?'selected':''}>Semester ${s} (Year ${+s>2?2:1})</option>`).join('')}</select><div class="hint">Usually Semester 2 or 4 for January terms, and 1 or 3 for June terms.</div></div>
      <div><label class="f" for="w_batch">Batch</label><input id="w_batch" value="${esc(W.batch)}" placeholder="e.g. 2026–2028"></div>
      <div><label class="f" for="w_room">Room</label><input id="w_room" value="${esc(W.room)}" placeholder="e.g. Bilik Sumber 4"></div></div>
      <label class="f" for="w_tch">Teachers for this subject (one per line)</label><textarea id="w_tch" style="min-height:70px">${esc(W.teachers.join('\n'))}</textarea></div>
@@ -1003,12 +1003,13 @@ async function vSow(){
   bindW();
 }
 function collectW1(){if($('#w_dept')){W.department=$('#w_dept').value;W.unit=clean($('#w_unit').value).toUpperCase()}const sj=$('#w_subj');if(sj)W.subject=clean(sj.value).toUpperCase();W.clo=lines($('#w_clo').value);W.refs=lines($('#w_refs').value);W.evaluation=lines($('#w_eval').value);W.resources=lines($('#w_res').value);const p=$('#w_per');if(p)W.periods=Math.max(1,Math.min(10,+p.value||PERIODS[W.level]))}
+function collectW4(){W.batch=clean($('#w_batch').value);W.room=clean($('#w_room').value);W.teachers=lines($('#w_tch').value)}
 async function leaveStep(to){
   if(wStep===1){collectW1();if(!W.subject||!W.unit)throw new Error('Choose a subject first, and fill in the unit.');
     S.subjects=await api('saveSubject',{subject:W.subject,programme:W.programme,department:W.department,unit:W.unit,clo:W.clo,refs:W.refs,info:{evaluation:W.evaluation,resources:W.resources}});
     if(!W.topics){const syl=await api('getSyllabus',{subject:W.subject});W.topics=syl.topics||[];if(!W.topics.length&&W.ib)W.topics=ibTopics(W.ib,W.level,W.periods)}}
   if(wStep===2||wStep===3){if(to>2&&!W.topics.length)throw new Error('Add at least one topic first.');await api('saveSyllabus',{subject:W.subject,topics:W.topics})}
-  if(wStep===4){W.batch=clean($('#w_batch').value);W.room=clean($('#w_room').value);W.teachers=lines($('#w_tch').value)}
+  if(wStep===4) collectW4();
   if(to===5&&wStep!==5) W.rows=[];
   wStep=to;render();window.scrollTo(0,0);
 }
@@ -1041,8 +1042,8 @@ function bindW(){
     V.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>{const [i,d]=b.dataset.mv.split('|').map(Number),j=i+d;if(j<0||j>=W.topics.length)return;[W.topics[i],W.topics[j]]=[W.topics[j],W.topics[i]];render()});
   }
   if(wStep===4){
-    $('#w_term').onchange=e=>{W.termId=e.target.value;W.semester=semFor(W.termId,W.year);W.batch=clean($('#w_batch').value);render()};
-    $('#w_sem').onchange=e=>{W.semester=e.target.value};
+    $('#w_term').onchange=e=>{W.termId=e.target.value;W.semester=semFor(W.termId,W.year);collectW4();render()};
+    $('#w_sem').onchange=e=>{W.semester=e.target.value;W.year=+W.semester>2?2:1;collectW4();render()};
   }
   if(wStep===5){
     bindAI(V.querySelector('[data-aigroup="tlo"]'),()=>tloPrompt(W.subject,W.rows));
