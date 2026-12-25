@@ -736,9 +736,10 @@ const BM_SYL=[
 
 const Mock = {
   db(){
-    let d=LS.get('db',null); if(d&&d.v===6) return d;
-    d={v:6,Departments:[{department:'LANGUAGE DEPARTMENT',hodName:'SAMPLE HOD LANGUAGE'},{department:'MATHEMATICS',hodName:'SAMPLE HOD MATHEMATICS'},{department:'SCIENCE',hodName:'SAMPLE HOD SCIENCE'},{department:'SOCIAL SCIENCES',hodName:'ENCIK MUHAMAD ZAHIRUDIN BIN MOHTAR'}],
-      Staff:[{staffNo:'100234',name:'SURYANI BINTI SULONG',post:'DS Teacher',department:'SOCIAL SCIENCES',unit:'DIGITAL SOCIETY',role:'admin',pin:''},
+    let d=LS.get('db',null); if(d&&d.v===7) return d;
+    d={v:7,
+      Staff:[
+             {staffNo:'100901',name:'ENCIK MUHAMAD ZAHIRUDIN BIN MOHTAR',post:'HOD',department:'SOCIAL SCIENCES',unit:'ECONOMICS',role:'user',pin:''},{staffNo:'100902',name:'SAMPLE HOD SCIENCE',post:'HOD',department:'SCIENCE',unit:'BIOLOGY',role:'user',pin:''},{staffNo:'100903',name:'SAMPLE HOD MATHEMATICS',post:'HOD',department:'MATHEMATICS',unit:'MATHEMATICS',role:'user',pin:''},{staffNo:'100904',name:'SAMPLE HOD LANGUAGE',post:'HOD',department:'LANGUAGE DEPARTMENT',unit:'ENGLISH B',role:'user',pin:''},{staffNo:'100234',name:'SURYANI BINTI SULONG',post:'DS Teacher',department:'SOCIAL SCIENCES',unit:'DIGITAL SOCIETY',role:'admin',pin:''},
              {staffNo:'100611',name:'AHMAD FARID BIN ISMAIL',post:'Business Management Lecturer',department:'SOCIAL SCIENCES',unit:'BUSINESS MANAGEMENT',role:'user',pin:''},
              {staffNo:'100642',name:'SITI HAJAR BINTI OMAR',post:'Economics Lecturer',department:'SOCIAL SCIENCES',unit:'ECONOMICS',role:'user',pin:''}],
       Subjects:[
@@ -767,7 +768,7 @@ const Mock = {
   now(){const d=new Date();return `${iso(d)} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`},
   login(p){const d=Mock.db(),r=d.Staff.find(s=>s.staffNo===String(p.staffNo).trim());if(!r)throw new Error('Staff number not found. Ask the Digitalization Unit to add you.');if(!r.pin)return {needPin:true,name:r.name};if(String(p.pin)!==r.pin)throw new Error('Wrong PIN.');LS.set('demoMe',r.staffNo);return {token:'demo',me:Mock.pub(r)}},
   setPin(p){const d=Mock.db(),r=d.Staff.find(s=>s.staffNo===String(p.staffNo).trim());if(!r)throw new Error('Staff number not found.');if(r.pin)throw new Error('A PIN is already set.');if(!/^\d{4,6}$/.test(String(p.pin||'')))throw new Error('PIN must be 4 to 6 digits.');r.pin=String(p.pin);Mock.save(d);LS.set('demoMe',r.staffNo);return {token:'demo',me:Mock.pub(r)}},
-  meta(){const d=Mock.db();return {me:Mock.pub(Mock.me()),subjects:d.Subjects,departments:d.Departments,staffCount:d.Staff.length,fetTemplate:'coming'}},
+  meta(){const d=Mock.db();return {me:Mock.pub(Mock.me()),subjects:d.Subjects,departments:d.Staff.filter(s=>/\bHOD\b/i.test(s.post)).map(s=>({department:s.department,hodName:s.name})),units:d.Staff.map(s=>({department:s.department,unit:s.unit})),staffCount:d.Staff.length,fetTemplate:'coming'}},
   calendar(){return CAL_DEMO},
   saveSubject(p){const d=Mock.db(),me=Mock.me();if(!p.subject)throw new Error('Subject name is required.');p.subject=clean(p.subject).toUpperCase();const i=d.Subjects.findIndex(s=>s.subject===p.subject);const rec=Object.assign({},i>=0?d.Subjects[i]:{},p,{updatedBy:me.name,updatedAt:Mock.now()});if(i>=0)d.Subjects[i]=rec;else d.Subjects.push(rec);Mock.save(d);return d.Subjects},
   getSyllabus(p){return Mock.db().Syllabus.find(s=>s.subject===p.subject)||{subject:p.subject,topics:[]}},
@@ -791,7 +792,7 @@ const Mock = {
 /* ================= STATE & ROUTING ================= */
 const S={me:null,subjects:[],cal:null,terms:[],tt:null};
 let view='home', W=null, L=null, P=null, wStep=1;
-/* Head of Department comes from the Departments tab, so a change there shows everywhere */
+/* Head of Department comes from the Staff tab (post = HOD), so a change there shows everywhere */
 const hodFor=dept=>{const d=String(dept||'').trim().toUpperCase(),h=(S.hods||[]).find(x=>String(x.department).trim().toUpperCase()===d);
   const t=d.replace(/\s*DEPARTMENT$/,'').toLowerCase().replace(/\b\w/g,c=>c.toUpperCase());
   return {hodName:h?clean(h.hodName):'',hodPost:t?`Head of ${t} Department`:'Head of Department'}};
@@ -824,7 +825,7 @@ $('#lf').addEventListener('submit',async e=>{
   finally{busy(btn,false)}
 });
 async function enter(me){
-  S.me=me;const m=await api('meta');S.me=m.me;S.subjects=m.subjects;S.hods=m.departments||[];
+  S.me=me;const m=await api('meta');S.me=m.me;S.subjects=m.subjects;S.hods=m.departments||[];S.units=m.units||[];
   $('#login').classList.add('hide');$('#app').classList.remove('hide');go('home');
 }
 function signOut(){TOKEN=null;LS.set('token',null);needPin=false;$('#app').classList.add('hide');$('#login').classList.remove('hide');$('#pinbox').classList.remove('hide');$('#newpin').classList.add('hide');$('#lp').value='';$('#lbtn').textContent='Sign in'}
@@ -909,9 +910,13 @@ const levelOf=subject=>/\bHL\b/.test(subject)&&!/\bSL\b/.test(subject)?'HL':'SL'
 function subjFields(s){const i=infoOf(s);return {clo:s.clo||[],refs:s.refs||[],evaluation:i.evaluation||[],resources:i.resources||[]}}
 function newW(){const s=S.subjects.find(x=>x.unit===S.me.unit)||{},ib=ibKey(s.subject||S.me.unit||''),level=levelOf(s.subject||'');
   return pickIB(Object.assign({id:'',programme:s.programme||'IB',department:s.department||S.me.department||DEPTS[0],unit:s.unit||S.me.unit||'',subject:s.subject||'',ib,level,periods:PERIODS[level],topics:null,year:1,termId:'',semester:'',batch:'',teachers:[S.me.name],room:'',reflect:true,rev:1,last:3,rows:[]},subjFields(s)))}
+/* the unit name as written in the Staff tab for this IB subject (full name, first words or initials) */
+const unitsOf=dept=>[...new Set((S.units||[]).filter(u=>String(u.department).trim().toUpperCase()===dept).map(u=>clean(u.unit).toUpperCase()).filter(Boolean))];
+function unitFor(k){const us=unitsOf(SYL_IB[k].dept),ini=k.split(/[^A-Z]+/).filter(w=>w&&w!=='AND').map(w=>w[0]).join('');
+  return us.find(u=>u===k)||us.find(u=>k.startsWith(u)||u.startsWith(k))||us.find(u=>u===ini)||k}
 /* subject name, unit and department follow the IB subject and level */
 function pickIB(w){const k=w.ib;if(!k)return w;const name=k+' '+w.level,s=S.subjects.find(x=>x.subject===name);
-  return Object.assign(w,{department:SYL_IB[k].dept,unit:k,subject:name,topics:null},s?subjFields(s):{clo:[],refs:[SYL_IB[k].guide],evaluation:[],resources:[]})}
+  return Object.assign(w,{department:SYL_IB[k].dept,unit:unitFor(k),subject:name,topics:null},s?subjFields(s):{clo:[],refs:[SYL_IB[k].guide],evaluation:[],resources:[]})}
 async function editSOW(id){
   const s=await api('getSOW',{id}), subj=subjOf(s.subject), syl=await api('getSyllabus',{subject:s.subject});
   const i=infoOf(s),level=i.level||levelOf(s.subject);
@@ -923,7 +928,7 @@ async function vSow(){
   const steps=[['1','Subject & level'],['2','Syllabus topics'],['3','Allocate'],['4','Calendar'],['5','Generate & publish']];
   let body='';
   if(wStep===1){
-    const units=[...new Set(S.subjects.filter(s=>s.department===W.department).map(s=>s.unit))];
+    const us=unitsOf(W.department);if(!W.ib&&us.length&&!us.includes(W.unit)&&!W.id) W.unit=us.includes(S.me.unit)?S.me.unit:us[0];
     const subs=S.subjects.filter(s=>s.department===W.department&&(!W.unit||s.unit===W.unit)&&s.programme===W.programme);
     const ibSel=W.programme==='IB'?`<label class="f" for="w_ib">IB subject</label><select id="w_ib"><option value="">Other subject (type the details below)</option>${IB_SUBJECTS.map(k=>`<option value="${esc(k)}" ${k===W.ib?'selected':''}>${esc(k)}</option>`).join('')}</select>
       <div class="hint">${W.ib?'Topics and teaching hours come ready from the IB subject guide.':'For a subject not in the list, the topics come from the syllabus with help from an AI tool.'}</div>
@@ -932,15 +937,15 @@ async function vSow(){
     body=`<div class="card"><h3>Which subject?</h3>
      <label class="f">Programme</label><div class="chips">${['IB','FET'].map(p=>`<button class="chip ${W.programme===p?'on':''}" data-prog="${p}">${p}</button>`).join('')}</div>
      ${ibSel}
-     <div class="grid2"><div><label class="f" for="w_dept">Department</label><select id="w_dept">${[...new Set(DEPTS.concat(S.subjects.map(s=>s.department)))].map(d=>`<option ${d===W.department?'selected':''}>${esc(d)}</option>`).join('')}</select></div>
-      <div><label class="f" for="w_unit">Unit</label><input id="w_unit" list="unitl" value="${esc(W.unit)}" placeholder="e.g. DIGITAL SOCIETY"><datalist id="unitl">${units.map(u=>`<option value="${esc(u)}">`).join('')}</datalist></div></div>
-     ${W.ib?`<div class="hint" style="font-size:14px;margin-top:12px">This scheme of work is for <b id="w_name">${esc(W.subject)}</b></div>`:`<label class="f" for="w_subj">Subject name</label><input id="w_subj" list="subl" value="${esc(W.subject)}" placeholder="e.g. CSC 1314 COMPUTER PROGRAMMING"><datalist id="subl">${subs.map(s=>`<option value="${esc(s.subject)}">`).join('')}</datalist>`}</div>
+     ${W.ib?`<div class="sum" style="margin-top:14px"><b id="w_name">${esc(W.subject)}</b><div class="sm">Unit: <span id="w_unitn">${esc(W.unit)}</span></div><div class="sm">Department: <span id="w_deptn">${esc(W.department)}</span></div></div>`:`<div class="grid2"><div><label class="f" for="w_dept">Department</label><select id="w_dept">${[...new Set(DEPTS.concat(S.subjects.map(s=>s.department)))].map(d=>`<option ${d===W.department?'selected':''}>${esc(d)}</option>`).join('')}</select></div>
+      <div><label class="f" for="w_unit">Unit</label>${us.length?`<select id="w_unit">${[...new Set(us.concat(W.unit||[]))].map(u=>`<option ${u===W.unit?'selected':''}>${esc(u)}</option>`).join('')}</select>`:`<input id="w_unit" value="${esc(W.unit)}">`}</div></div>
+     <label class="f" for="w_subj">Subject name</label><input id="w_subj" list="subl" value="${esc(W.subject)}" placeholder="e.g. CSC 1314 COMPUTER PROGRAMMING"><datalist id="subl">${subs.map(s=>`<option value="${esc(s.subject)}">`).join('')}</datalist>`}</div>
      <div class="card" style="margin-top:14px"><h3>Course details <span class="mute sm" style="font-family:system-ui">(once per subject, shared with every lecturer)</span></h3>
      <label class="f" for="w_clo">Course Learning Outcomes (one per line)</label><textarea id="w_clo" style="min-height:120px">${esc(W.clo.join('\n'))}</textarea>
      <label class="f" for="w_eval">Method of evaluation (one per line)</label><textarea id="w_eval" placeholder="e.g. Internal assessment 30%&#10;IB exam 70%: Paper 1 40%, Paper 2 30%">${esc(W.evaluation.join('\n'))}</textarea>
      <label class="f" for="w_refs">Textbooks and references (one per line)</label><textarea id="w_refs">${esc(W.refs.join('\n'))}</textarea>
      <label class="f" for="w_res">Useful resources (one per line)</label><textarea id="w_res" placeholder="e.g. ManageBac, Kognity, past papers">${esc(W.resources.join('\n'))}</textarea>
-     <label class="f">Head of Department</label><div id="w_hod">${hodFor(W.department).hodName?`<b>${esc(hodFor(W.department).hodName)}</b>`:`<span class="mute sm">Not set for ${esc(W.department)} yet. An admin adds the name in the Departments tab of the Google Sheet.</span>`}</div></div>`;
+     <label class="f">Head of Department</label><div id="w_hod">${hodFor(W.department).hodName?`<b>${esc(hodFor(W.department).hodName)}</b>`:`<span class="mute sm">Not set for ${esc(W.department)} yet. In the Staff tab of the Google Sheet, write HOD in that person's post.</span>`}</div></div>`;
   } else if(wStep===2){
     const ai=`<p class="sm mute" style="margin-top:0">Choose an AI tool. The prompt is copied and the tool opens: attach the syllabus PDF, paste the prompt, then paste the table it gives below.</p>
      ${aiButtons('syl')}
@@ -997,7 +1002,7 @@ async function vSow(){
    <div class="navrow">${wStep>1?`<button class="btn" data-step="${wStep-1}">← Back</button>`:'<span></span>'}${wStep<5?`<button class="btn pri" id="w_next">Next →</button>`:`<span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="w_word">Download Word</button><button class="btn amb" id="w_pub">${W.id?'Save changes':'Save &amp; publish'}</button></span>`}</div>`;
   bindW();
 }
-function collectW1(){W.department=$('#w_dept').value;W.unit=clean($('#w_unit').value).toUpperCase();const sj=$('#w_subj');if(sj)W.subject=clean(sj.value).toUpperCase();W.clo=lines($('#w_clo').value);W.refs=lines($('#w_refs').value);W.evaluation=lines($('#w_eval').value);W.resources=lines($('#w_res').value);const p=$('#w_per');if(p)W.periods=Math.max(1,Math.min(10,+p.value||PERIODS[W.level]))}
+function collectW1(){if($('#w_dept')){W.department=$('#w_dept').value;W.unit=clean($('#w_unit').value).toUpperCase()}const sj=$('#w_subj');if(sj)W.subject=clean(sj.value).toUpperCase();W.clo=lines($('#w_clo').value);W.refs=lines($('#w_refs').value);W.evaluation=lines($('#w_eval').value);W.resources=lines($('#w_res').value);const p=$('#w_per');if(p)W.periods=Math.max(1,Math.min(10,+p.value||PERIODS[W.level]))}
 async function leaveStep(to){
   if(wStep===1){collectW1();if(!W.subject||!W.unit)throw new Error('Choose a subject first, and fill in the unit.');
     S.subjects=await api('saveSubject',{subject:W.subject,programme:W.programme,department:W.department,unit:W.unit,clo:W.clo,refs:W.refs,info:{evaluation:W.evaluation,resources:W.resources}});
@@ -1013,7 +1018,7 @@ function bindW(){
   const nx=$('#w_next');if(nx) nx.onclick=()=>run(nx,()=>leaveStep(wStep+1));
   if(wStep===1){
     V.querySelectorAll('[data-prog]').forEach(b=>b.onclick=()=>{collectW1();if(W.programme===b.dataset.prog)return;W.programme=b.dataset.prog;Object.assign(W,{ib:'',unit:'',subject:'',topics:null,clo:[],refs:[],evaluation:[],resources:[]});render()});
-    $('#w_dept').onchange=()=>{collectW1();render()};
+    if($('#w_dept')) $('#w_dept').onchange=()=>{collectW1();render()};
     const ibs=$('#w_ib');if(ibs) ibs.onchange=()=>{collectW1();W.ib=ibs.value;if(W.ib)pickIB(W);else Object.assign(W,{unit:'',subject:'',topics:null,clo:[],refs:[],evaluation:[],resources:[]});render()};
     V.querySelectorAll('[data-lvl]').forEach(b=>b.onclick=()=>{collectW1();W.level=b.dataset.lvl;W.periods=PERIODS[W.level];if(W.ib)pickIB(W);render()});
     if($('#w_subj')) $('#w_subj').onchange=()=>{const s=S.subjects.find(x=>x.subject===clean($('#w_subj').value).toUpperCase());if(s){Object.assign(W,{subject:s.subject,programme:s.programme,department:s.department,unit:s.unit,ib:ibKey(s.subject),level:levelOf(s.subject),topics:null},subjFields(s));W.periods=PERIODS[W.level];render()}};
@@ -1165,7 +1170,7 @@ function newPlan(cls,week,part){
   const sow=L.sow, subj=subjOf(sow.subject), c=S.tt.classes.find(x=>x.cls===cls)||{size:''}, rows=sow.rows.filter(r=>r.week===week), row=rows[part]||rows[0];
   let sess=sessionsFor(row,cls); if(rows.length>1) sess=sess.filter((_,j)=>Math.min(j,rows.length-1)===part);
   const p={subject:sow.subject,sowId:sow.id,cls,size:c.size,week:String(week),part,semester:sow.semester,topic:row.topic,subtopic:row.sub,tlo:[...(row.tlo||[])],clo:subj.clo||[],refs:subj.refs||[],hodName:subj.hodName||'',hodPost:subj.hodPost||'',
-    prepName:S.me.name,prepPost:S.me.post||'',prepDate:fmtD(isoD(addD(row.mula,-3))),sessions:sess,prior:'',eu:'',d1:'',d2:'',d3:'',tok:'',cas:'',lang:'',res:'',afl:'',worked:'',action:''};
+    prepName:S.me.name,prepPost:/^\s*HOD\s*$/i.test(S.me.post||'')?hodFor(S.me.department).hodPost:S.me.post||'',prepDate:fmtD(isoD(addD(row.mula,-3))),sessions:sess,prior:'',eu:'',d1:'',d2:'',d3:'',tok:'',cas:'',lang:'',res:'',afl:'',worked:'',action:''};
   p.ticks=suggest(p);return p;
 }
 async function lpStep3(){

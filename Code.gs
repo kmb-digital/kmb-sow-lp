@@ -12,7 +12,6 @@ const TOKEN_HOURS = 6;
 
 const TABS = {
   Staff:      ['staffNo','name','post','department','unit','role','pinHash','salt','lastLogin'],
-  Departments:['department','hodName'],
   Subjects:   ['subject','programme','department','unit','clo','refs','hodName','hodPost','updatedBy','updatedAt','info'],
   Syllabus:   ['subject','topics','updatedBy','updatedAt'],
   SOW:        ['id','subject','programme','department','unit','year','semester','batch','termId','termLabel','rows','coordinatorNo','coordinatorName','status','publishedAt','updatedAt','info'],
@@ -35,8 +34,6 @@ function setup() {
   });
   const st = ss.getSheetByName('Settings');
   if (st.getLastRow() < 2) st.getRange(2, 1, 2, 2).setValues([['CALENDAR_API', CALENDAR_API_DEFAULT], ['FET_TEMPLATE', 'coming']]);
-  const dp = ss.getSheetByName('Departments');
-  if (dp.getLastRow() < 2) dp.getRange(2, 1, 4, 1).setValues([['LANGUAGE DEPARTMENT'], ['MATHEMATICS'], ['SCIENCE'], ['SOCIAL SCIENCES']]);
   ss.getSheetByName('Staff').getRange('A:A').setNumberFormat('@'); // keep staff numbers as text
 }
 
@@ -60,7 +57,10 @@ function doPost(e) {
 }
 
 const ACTIONS = {
-  meta: (p, me) => ({ me: pub_(me), subjects: rows_('Subjects'), departments: book_().getSheetByName('Departments') ? rows_('Departments') : [], staffCount: rows_('Staff').length, fetTemplate: setting_('FET_TEMPLATE') }),
+  meta: (p, me) => {
+    const staff = rows_('Staff');
+    return { me: pub_(me), subjects: rows_('Subjects'), departments: hods_(staff), units: units_(staff), staffCount: staff.length, fetTemplate: setting_('FET_TEMPLATE') };
+  },
   calendar: () => calendar_(),
   saveSubject: (p, me) => {
     if (!p.subject) throw new Error('Subject name is required.');
@@ -159,6 +159,15 @@ function calendar_() {
   const data = { minggu: j.data.minggu || [], acara: (j.data.acara || []).map(a => ({ tajuk: a.tajuk, mula: a.mula, tamat: a.tamat || a.mula, kat: a.kat || '' })), tetapan: j.data.tetapan || {} };
   try { c.put('calendar', JSON.stringify(data), 3600); } catch (e) {}
   return data;
+}
+
+/* Head of Department = the Staff row whose post says HOD (or Head of Department / Ketua Jabatan), matched by department */
+const isHod_ = post => /\bHOD\b|head of (the )?([\w&]+ )*department|ketua jabatan/i.test(post || '') && !/deputy|assistant|acting for|timbalan|penolong/i.test(post || '');
+function hods_(staff) { return staff.filter(s => isHod_(s.post)).map(s => ({ department: s.department, hodName: s.name })); }
+/* units per department, from the Staff tab */
+function units_(staff) {
+  const seen = {};
+  return staff.filter(s => s.unit && !seen[s.department + '|' + s.unit] && (seen[s.department + '|' + s.unit] = 1)).map(s => ({ department: s.department, unit: s.unit }));
 }
 
 /* ---------------- sheet helpers ---------------- */
