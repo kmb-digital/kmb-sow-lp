@@ -13,6 +13,7 @@ Akaun Google: **admin@kmb-digital-unit.net** · GitHub: **kmb-digital** · Repo 
    - Gunakan nama jabatan yang sama untuk semua: LANGUAGE DEPARTMENT, MATHEMATICS, SCIENCE, SOCIAL SCIENCES. Business Management diletakkan di bawah SOCIAL SCIENCES.
    - Untuk Ketua Jabatan, tulis **HOD** dalam lajur post. Namanya keluar sendiri dalam scheme of work dan lesson plan jabatan itu.
    - Isi lajur **unit** bagi setiap pensyarah. Nama unit dalam sistem diambil dari sini.
+   - Buka tab **Classes** dan isi class (contoh: S25AB) dan students. Lajur year boleh dibiarkan kosong; sistem kira sendiri daripada kod kelas.
 5. Tab **Settings** sudah ada link KMB Calendar (CALENDAR_API). Tukar hanya jika link /exec KMB Calendar berubah.
 6. **Deploy → New deployment → Web app**
    - Execute as: **Me**

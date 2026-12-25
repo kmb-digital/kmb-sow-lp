@@ -737,8 +737,8 @@ const BM_SYL=[
 
 const Mock = {
   db(){
-    let d=LS.get('db',null); if(d&&d.v===8) return d;
-    d={v:8,
+    let d=LS.get('db',null); if(d&&d.v===9) return d;
+    d={v:9,Classes:[['S25AB',11],['S25F',4],['S25C',20],['S25D',18],['A25B',22],['A25C',21],['S26A',19],['S26B',20],['A26E',17]].map(([cls,size])=>({cls,size:String(size),year:''})),
       Staff:[
              {staffNo:'100235',name:'DR AZLINDA BINTI SHAFIE',post:'DS Teacher',department:'SOCIAL SCIENCES',unit:'DIGITAL SOCIETY',role:'user',pin:''},{staffNo:'100236',name:'FARA AI’NI BINTI JAMAL',post:'DS Teacher',department:'SOCIAL SCIENCES',unit:'DIGITAL SOCIETY',role:'user',pin:''},
              {staffNo:'100901',name:'ENCIK MUHAMAD ZAHIRUDIN BIN MOHTAR',post:'HOD',department:'SOCIAL SCIENCES',unit:'ECONOMICS',role:'user',pin:''},{staffNo:'100902',name:'SAMPLE HOD SCIENCE',post:'HOD',department:'SCIENCE',unit:'BIOLOGY',role:'user',pin:''},{staffNo:'100903',name:'SAMPLE HOD MATHEMATICS',post:'HOD',department:'MATHEMATICS',unit:'MATHEMATICS',role:'user',pin:''},{staffNo:'100904',name:'SAMPLE HOD LANGUAGE',post:'HOD',department:'LANGUAGE DEPARTMENT',unit:'ENGLISH B',role:'user',pin:''},{staffNo:'100234',name:'SURYANI BINTI SULONG',post:'DS Teacher',department:'SOCIAL SCIENCES',unit:'DIGITAL SOCIETY',role:'admin',pin:''},
@@ -770,7 +770,7 @@ const Mock = {
   now(){const d=new Date();return `${iso(d)} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`},
   login(p){const d=Mock.db(),r=d.Staff.find(s=>s.staffNo===String(p.staffNo).trim());if(!r)throw new Error('Staff number not found. Ask the Digitalization Unit to add you.');if(!r.pin)return {needPin:true,name:r.name};if(String(p.pin)!==r.pin)throw new Error('Wrong PIN.');LS.set('demoMe',r.staffNo);return {token:'demo',me:Mock.pub(r)}},
   setPin(p){const d=Mock.db(),r=d.Staff.find(s=>s.staffNo===String(p.staffNo).trim());if(!r)throw new Error('Staff number not found.');if(r.pin)throw new Error('A PIN is already set.');if(!/^\d{4,6}$/.test(String(p.pin||'')))throw new Error('PIN must be 4 to 6 digits.');r.pin=String(p.pin);Mock.save(d);LS.set('demoMe',r.staffNo);return {token:'demo',me:Mock.pub(r)}},
-  meta(){const d=Mock.db();return {me:Mock.pub(Mock.me()),subjects:d.Subjects,departments:d.Staff.filter(s=>/\bHOD\b/i.test(s.post)).map(s=>({department:s.department,hodName:s.name})),teachers:d.Staff.map(s=>({name:s.name,department:s.department,unit:s.unit})),units:d.Staff.map(s=>({department:s.department,unit:s.unit})),staffCount:d.Staff.length,fetTemplate:'coming'}},
+  meta(){const d=Mock.db();return {me:Mock.pub(Mock.me()),subjects:d.Subjects,departments:d.Staff.filter(s=>/\bHOD\b/i.test(s.post)).map(s=>({department:s.department,hodName:s.name})),teachers:d.Staff.map(s=>({name:s.name,department:s.department,unit:s.unit})),units:d.Staff.map(s=>({department:s.department,unit:s.unit})),staffCount:d.Staff.length,fetTemplate:'coming',classes:d.Classes}},
   calendar(){return CAL_DEMO},
   saveSubject(p){const d=Mock.db(),me=Mock.me();if(!p.subject)throw new Error('Subject name is required.');p.subject=clean(p.subject).toUpperCase();const i=d.Subjects.findIndex(s=>s.subject===p.subject);const rec=Object.assign({},i>=0?d.Subjects[i]:{},p,{updatedBy:me.name,updatedAt:Mock.now()});if(i>=0)d.Subjects[i]=rec;else d.Subjects.push(rec);Mock.save(d);return d.Subjects},
   getSyllabus(p){return Mock.db().Syllabus.find(s=>s.subject===p.subject)||{subject:p.subject,topics:[]}},
@@ -827,7 +827,7 @@ $('#lf').addEventListener('submit',async e=>{
   finally{busy(btn,false)}
 });
 async function enter(me){
-  S.me=me;const m=await api('meta');S.me=m.me;S.subjects=m.subjects;S.hods=m.departments||[];S.units=m.units||[];S.teachers=(m.teachers||[]).map(t=>({name:clean(t.name),unit:clean(t.unit).toUpperCase(),department:clean(t.department).toUpperCase()}));
+  S.me=me;const m=await api('meta');S.me=m.me;S.subjects=m.subjects;S.hods=m.departments||[];S.units=m.units||[];S.classes=(m.classes||[]).map(c=>({cls:clean(c.cls).toUpperCase(),size:+c.size||'',year:+String(c.year).replace(/\D/g,'')||0}));S.teachers=(m.teachers||[]).map(t=>({name:clean(t.name),unit:clean(t.unit).toUpperCase(),department:clean(t.department).toUpperCase()}));
   $('#login').classList.add('hide');$('#app').classList.remove('hide');go('home');
 }
 function signOut(){TOKEN=null;LS.set('token',null);needPin=false;$('#app').classList.add('hide');$('#login').classList.remove('hide');$('#pinbox').classList.remove('hide');$('#newpin').classList.add('hide');$('#lp').value='';$('#lbtn').textContent='Sign in'}
@@ -859,7 +859,7 @@ async function vHome(){
     drawLib(sows);
     $('#recent').innerHTML=plans.length?plans.sort((a,b)=>String(b.updatedAt).localeCompare(a.updatedAt)).slice(0,6).map(p=>`<a href="#" data-plan="${esc(p.id)}"><span><b>${esc(p.cls)}</b> · Week ${esc(p.week)}${+p.part?'b':''} · ${esc(p.topic)}</span><span class="mute">${esc(String(p.updatedAt).slice(0,10))}</span></a>`).join(''):'<div class="empty">No lesson plans yet. Generate your first one above.</div>';
     $('#recent').querySelectorAll('[data-plan]').forEach(a=>a.onclick=e=>{e.preventDefault();openPlan(a.dataset.plan)});
-    $('#ttsum').innerHTML=tt.slots.length?`<p style="margin:0 0 8px"><b>${tt.classes.length} classes · ${tt.slots.length} lessons a week</b></p><div class="chips">${tt.classes.map(c=>`<span class="pill">${esc(c.cls)} · ${c.size} students · Year ${c.year}</span>`).join('')}</div><button class="btn sm" data-go="tt" style="margin-top:12px">Update timetable</button>`:'<p style="margin:0 0 10px">Not uploaded yet. Upload it once a semester so lesson plan dates fill in by themselves.</p><button class="btn pri sm" data-go="tt">Add my timetable</button>';
+    $('#ttsum').innerHTML=tt.slots.length?`<p style="margin:0 0 8px"><b>${tt.classes.length} classes · ${tt.slots.length} lessons a week</b></p><div class="chips">${tt.classes.map(c=>`<span class="pill">${esc(c.cls)} · ${sizeTxt(c)}Year ${c.year}</span>`).join('')}</div><button class="btn sm" data-go="tt" style="margin-top:12px">Update timetable</button>`:'<p style="margin:0 0 10px">Not uploaded yet. Upload it once a semester so lesson plan dates fill in by themselves.</p><button class="btn pri sm" data-go="tt">Add my timetable</button>';
   }catch(e){toast(e.message)}
 }
 function drawLib(sows){
@@ -1110,9 +1110,17 @@ function bindLP(){
 }
 
 /* ---------- timetable editor (used in LP step 2 and My timetable) ---------- */
+/* class details from the Classes tab; the year comes from the class code when the tab leaves it empty */
+const sizeTxt=c=>c.size?c.size+' students · ':'';
+function classInfo(cls){const k=(S.classes||[]).find(c=>c.cls===cls)||{};return {cls,size:k.size||'',year:k.year||yearOfClass(cls)}}
+function classPick(tt,c,i){
+  if(!S.classes.length||c.typed) return `<input value="${esc(c.cls)}" data-c="${i}|cls" placeholder="e.g. S26A">`;
+  const names=S.classes.map(x=>x.cls).filter(n=>n===c.cls||!tt.classes.some(x=>x.cls===n));if(c.cls&&!names.includes(c.cls))names.unshift(c.cls);
+  return `<select data-c="${i}|cls">${c.cls?'':'<option value="">Choose a class</option>'}${names.map(n=>`<option value="${esc(n)}" ${n===c.cls?'selected':''}>${esc(n)}</option>`).join('')}<option value="__other">Not in the list…</option></select>`;
+}
 function ttEditor(tt){
-  return `<div class="two"><div class="card"><h3>My classes</h3><p class="sm mute" style="margin-top:0">Class size and year are used for the lesson plan and the AI prompt.</p>
-    <div id="tt_cls">${tt.classes.map((c,i)=>`<div class="grid2" style="grid-template-columns:repeat(3,minmax(0,1fr));align-items:end"><div><label class="f">Class</label><input value="${esc(c.cls)}" data-c="${i}|cls"></div><div><label class="f">Students</label><input type="number" min="1" value="${esc(c.size)}" data-c="${i}|size"></div><div><label class="f">Year</label><select data-c="${i}|year">${[1,2].map(y=>`<option value="${y}" ${+c.year===y?'selected':''}>Year ${y}</option>`).join('')}</select></div></div>`).join('')||'<p class="mute">No classes yet.</p>'}</div>
+  return `<div class="two"><div class="card"><h3>My classes</h3><p class="sm mute" style="margin-top:0">Choose a class and its details fill in. Change the number if only some of the class take your subject.</p>
+    <div id="tt_cls">${tt.classes.map((c,i)=>`<div class="grid2" style="grid-template-columns:minmax(0,1.3fr) minmax(0,.9fr) minmax(0,1fr) 44px;align-items:end;gap:8px"><div><label class="f">Class</label>${classPick(tt,c,i)}</div><div><label class="f">Students</label><input type="number" min="1" value="${esc(c.size)}" data-c="${i}|size"></div><div><label class="f">Year</label><select data-c="${i}|year">${[1,2].map(y=>`<option value="${y}" ${+c.year===y?'selected':''}>${y}</option>`).join('')}</select></div><button class="btn sm ghost" data-cdel="${i}" aria-label="Remove class ${esc(c.cls)}" style="min-height:44px;padding:0">✕</button></div>`).join('')||'<p class="mute">No classes yet.</p>'}</div>
     <button class="btn sm" id="tt_addc" style="margin-top:10px">+ Add class</button></div>
    <div class="card"><h3>Upload your aSc timetable PDF</h3><p class="sm mute" style="margin-top:0">Use the teachers' timetable PDF from the Timetable Unit (one teacher per page). The app finds your page and reads your classes and periods.</p>
     <input type="file" id="tt_pdf" accept=".pdf,application/pdf">
@@ -1133,10 +1141,17 @@ function bindTT(V){
       const me=bestTeacher(list,S.me.name);ASC={list:list.sort((a,b)=>a.teacher.localeCompare(b.teacher)),pick:(me||list[0]).teacher};drawAsc()}
     catch(err){$('#tt_asc').innerHTML=`<p class="sm" style="color:var(--terra)">${esc(err.message)} You can still use an AI tool below.</p>`}};
   drawAsc();
-  V.querySelectorAll('[data-c]').forEach(el=>el.onchange=()=>{const [i,k]=el.dataset.c.split('|');tt.classes[i][k]=k==='cls'?clean(el.value).toUpperCase():+el.value;rerenderTT()});
+  V.querySelectorAll('[data-c]').forEach(el=>el.onchange=()=>{const [i,k]=el.dataset.c.split('|'),c=tt.classes[i];
+    if(k!=='cls'){c[k]=+el.value||'';return rerenderTT()}
+    if(el.value==='__other'){c.typed=true;rerenderTT();const n=document.querySelector(`[data-c="${i}|cls"]`);if(n)n.focus();return}
+    const v=clean(el.value).toUpperCase();if(tt.classes.some((x,j)=>j!==+i&&x.cls===v)){toast(v+' is already in your list.');return rerenderTT()}
+    if(c.cls) tt.slots.forEach(s=>{if(s.cls===c.cls)s.cls=v});
+    tt.classes[i]=classInfo(v);rerenderTT()});
+  V.querySelectorAll('[data-cdel]').forEach(b=>b.onclick=()=>{const c=tt.classes[+b.dataset.cdel],n=c.cls?tt.slots.filter(s=>s.cls===c.cls).length:0;
+    if(n&&!confirm(`Remove ${c.cls} and its ${n} lesson${n>1?'s':''}?`))return;if(c.cls)tt.slots=tt.slots.filter(s=>s.cls!==c.cls);tt.classes.splice(+b.dataset.cdel,1);rerenderTT()});
   V.querySelectorAll('[data-s]').forEach(el=>el.onchange=()=>{const [i,k]=el.dataset.s.split('|');tt.slots[i][k]=k==='day'?+el.value:el.value});
   V.querySelectorAll('[data-sdel]').forEach(b=>b.onclick=()=>{tt.slots.splice(+b.dataset.sdel,1);rerenderTT()});
-  $('#tt_addc').onclick=()=>{tt.classes.push({cls:'',size:20,year:1});rerenderTT()};
+  $('#tt_addc').onclick=()=>{tt.classes.push({cls:'',size:'',year:1});rerenderTT()};
   $('#tt_adds').onclick=()=>{if(!tt.classes.length)return toast('Add a class first.');tt.slots.push({day:1,s:'08:00',e:'08:50',cls:tt.classes[0].cls});rerenderTT()};
   $('#tt_read').onclick=()=>{const R=parsePasted($('#tt_paste').value);if(!R)return toast('No table recognised.');
     const h=R[0].map(x=>x.toLowerCase()),ix=k=>h.findIndex(x=>x.includes(k)),iD=ix('day'),iS=ix('start'),iE=ix('end'),iC=ix('class');
@@ -1144,7 +1159,7 @@ function bindTT(V){
     const hm=t=>{const m=String(t).match(/(\d{1,2})[:.](\d{2})/);return m?`${m[1].padStart(2,'0')}:${m[2]}`:''};
     const slots=R.slice(1).map(r=>({day:dn(r[iD]),s:hm(r[iS]),e:hm(r[iE]),cls:clean(r[iC]).toUpperCase()})).filter(s=>s.day&&s.s&&s.e&&s.cls);
     if(!slots.length)return toast('No lessons found in the table.');
-    tt.slots=slots;for(const c of [...new Set(slots.map(s=>s.cls))]) if(!tt.classes.some(x=>x.cls===c)) tt.classes.push({cls:c,size:20,year:yearOfClass(c)});
+    tt.slots=slots;for(const c of [...new Set(slots.map(s=>s.cls))]) if(!tt.classes.some(x=>x.cls===c)) tt.classes.push(classInfo(c));
     toast(`${slots.length} lessons read. Check class sizes and years.`);rerenderTT()};
 }
 let ASC=null;
@@ -1165,11 +1180,11 @@ function drawAsc(){
    <button class="btn amb" id="asc_use" style="width:100%;margin-top:10px">Use these ${t.slots.length} lessons</button>`:'<p class="sm mute">No regular lessons found on this page (remedial and afternoon activities are left out).</p>'}`;
   $('#asc_t').onchange=e=>{ASC.pick=e.target.value;drawAsc()};
   const u=$('#asc_use');if(u)u.onclick=()=>{const tt=S.tt;tt.slots=t.slots.map(s=>({day:s.day,s:s.s,e:s.e,cls:s.cls}));
-    for(const c of [...new Set(t.slots.map(s=>s.cls))]) if(!tt.classes.some(x=>x.cls===c)) tt.classes.push({cls:c,size:20,year:yearOfClass(c)});
+    for(const c of [...new Set(t.slots.map(s=>s.cls))]) if(!tt.classes.some(x=>x.cls===c)) tt.classes.push(classInfo(c));
     tt.classes=tt.classes.filter(c=>t.slots.some(s=>s.cls===c.cls));ASC=null;toast(`${tt.slots.length} lessons added. Check class sizes, then save.`,4000);rerenderTT()};
 }
 function rerenderTT(){if(view==='tt')vTT();else vLP()}
-async function saveTT(){S.tt.classes=S.tt.classes.filter(c=>c.cls);await api('saveTimetable',{classes:S.tt.classes,slots:S.tt.slots})}
+async function saveTT(){S.tt.classes=S.tt.classes.filter(c=>c.cls).map(({cls,size,year})=>({cls,size,year}));await api('saveTimetable',{classes:S.tt.classes,slots:S.tt.slots})}
 async function vTT(){
   await ensureTT();
   $('#view').innerHTML=`<div class="ptitle"><h2>My timetable</h2><button class="btn pri" id="tt_save">Save timetable</button></div><p class="mute" style="margin-top:-8px">Update it once a semester. Lesson plan dates and times come from here and the scheme of work weeks.</p>${ttEditor(S.tt)}`;
@@ -1199,7 +1214,7 @@ async function lpStep3(){
   const d=newPlan(L.cls,L.week,L.part);
   return `<div class="gen"><div class="card">
     <p class="sm mute" style="margin-top:0"><b style="color:var(--ink)">${esc(sow.subject)}</b> · Year ${esc(sow.year)} · Semester ${esc(sow.semester)} · ${esc(sow.termLabel)}</p>
-    <label class="f">Class</label><div class="chips">${cl.map(c=>`<button class="chip ${c.cls===L.cls?'on':''}" data-cls="${esc(c.cls)}">${esc(c.cls)}<small>${c.size} students · Year ${c.year}${+c.year!==+sow.year?' · other year':''}</small></button>`).join('')}</div>
+    <label class="f">Class</label><div class="chips">${cl.map(c=>`<button class="chip ${c.cls===L.cls?'on':''}" data-cls="${esc(c.cls)}">${esc(c.cls)}<small>${sizeTxt(c)}Year ${c.year}${+c.year!==+sow.year?' · other year':''}</small></button>`).join('')}</div>
     <label class="f">Week${now?` · this week is Week ${now.week}`:''}</label>
     <div class="wkrow"><button data-wstep="-1" aria-label="Earlier weeks">‹</button><div class="wks" id="wks">${wk.map(w=>{const r=sow.rows.find(x=>x.week===w);return `<button class="chip ${w===L.week?'on':''}" data-wk="${w}">Week ${w}<small>${wkDates(r)}</small></button>`}).join('')}</div><button data-wstep="1" aria-label="Later weeks">›</button></div>
     ${rows.length>1?`<label class="f">This week has ${rows.length} topics</label><div class="chips">${rows.map((r,i)=>`<button class="chip ${i===L.part?'on':''}" data-part="${i}">Plan ${'ab'[i]}<small>${esc(r.topic)}</small></button>`).join('')}</div>`:''}

@@ -15,6 +15,7 @@ const TABS = {
   Subjects:   ['subject','programme','department','unit','clo','refs','hodName','hodPost','updatedBy','updatedAt','info'],
   Syllabus:   ['subject','topics','updatedBy','updatedAt'],
   SOW:        ['id','subject','programme','department','unit','year','semester','batch','termId','termLabel','rows','coordinatorNo','coordinatorName','status','publishedAt','updatedAt','info'],
+  Classes:    ['class','students','year'],
   Timetables: ['staffNo','classes','slots','updatedAt'],
   Plans:      ['id','staffNo','sowId','cls','week','part','data','updatedAt'],
   Settings:   ['key','value']
@@ -59,7 +60,8 @@ function doPost(e) {
 const ACTIONS = {
   meta: (p, me) => {
     const staff = rows_('Staff');
-    return { me: pub_(me), subjects: rows_('Subjects'), departments: hods_(staff), units: units_(staff), teachers: staff.filter(s => s.name).map(s => ({ name: s.name, department: s.department, unit: s.unit })), staffCount: staff.length, fetTemplate: setting_('FET_TEMPLATE') };
+    return { me: pub_(me), subjects: rows_('Subjects'), departments: hods_(staff), units: units_(staff), teachers: staff.filter(s => s.name).map(s => ({ name: s.name, department: s.department, unit: s.unit })), staffCount: staff.length, fetTemplate: setting_('FET_TEMPLATE'),
+      classes: book_().getSheetByName('Classes') ? rows_('Classes').filter(c => c['class']).map(c => ({ cls: c['class'], size: c.students, year: c.year })) : [] };
   },
   calendar: () => calendar_(),
   saveSubject: (p, me) => {
