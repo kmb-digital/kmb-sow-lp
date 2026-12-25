@@ -166,11 +166,13 @@ function calendar_() {
 /* Head of Department = the Staff row whose post says HOD (or Head of Department / Ketua Jabatan), matched by department */
 const isHod_ = post => /\bHOD\b|head of (the )?([\w&]+ )*department|ketua jabatan/i.test(post || '') && !/deputy|assistant|acting for|timbalan|penolong/i.test(post || '');
 function hods_(staff) { return staff.filter(s => isHod_(s.post)).map(s => ({ department: s.department, hodName: s.name })); }
+/* SOCIAL SCIENCE = SOCIAL SCIENCES, Science Department = SCIENCE, MATHS = MATHEMATICS */
+const deptKey_ = d => String(d || '').toUpperCase().replace(/\bDEPARTMENT\b|\bOF\b/g, ' ').split(/[^A-Z]+/).filter(Boolean).map(w => w.replace(/S$/, '').replace(/^MATH$/, 'MATHEMATIC')).join(' ');
 /* who can see a scheme of work: its own unit, the teachers ticked in it, its coordinator, the HOD of that department, and admins */
 function canSee_(s, me) {
   const nm = x => String(x || '').trim().replace(/\s+/g, ' ').toUpperCase();
   if (me.role === 'admin' || s.coordinatorNo === me.staffNo) return true;
-  if (nm(s.department) === nm(me.department) && (nm(s.unit) === nm(me.unit) || isHod_(me.post))) return true;
+  if (deptKey_(s.department) === deptKey_(me.department) && (nm(s.unit) === nm(me.unit) || isHod_(me.post))) return true;
   return ((s.info || {}).teachers || []).some(n => nm(n) === nm(me.name));
 }
 /* units per department, from the Staff tab */

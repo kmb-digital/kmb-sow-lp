@@ -795,6 +795,9 @@ const Mock = {
 /* ================= STATE & ROUTING ================= */
 const S={me:null,subjects:[],cal:null,terms:[],tt:null};
 let view='home', W=null, L=null, P=null, wStep=1;
+/* small spelling differences in the Staff tab (SOCIAL SCIENCE, Science Department, Maths) still find the right department */
+const deptKey=d=>String(d||'').toUpperCase().replace(/\bDEPARTMENT\b|\bOF\b/g,' ').split(/[^A-Z]+/).filter(Boolean).map(w=>w.replace(/S$/,'').replace(/^MATH$/,'MATHEMATIC')).join(' ');
+const deptOf=d=>DEPTS.find(x=>deptKey(x)===deptKey(d))||clean(d).toUpperCase();
 /* Head of Department comes from the Staff tab (post = HOD), so a change there shows everywhere */
 const hodFor=dept=>{const d=String(dept||'').trim().toUpperCase(),h=(S.hods||[]).find(x=>String(x.department).trim().toUpperCase()===d);
   const t=d.replace(/\s*DEPARTMENT$/,'').toLowerCase().replace(/\b\w/g,c=>c.toUpperCase());
@@ -828,7 +831,7 @@ $('#lf').addEventListener('submit',async e=>{
   finally{busy(btn,false)}
 });
 async function enter(me){
-  S.me=me;const m=await api('meta');S.me=m.me;S.subjects=m.subjects;S.hods=m.departments||[];S.units=m.units||[];S.classes=(m.classes||[]).map(c=>({cls:clean(c.cls).toUpperCase(),size:+c.size||'',year:+String(c.year).replace(/\D/g,'')||0}));S.teachers=(m.teachers||[]).map(t=>({name:clean(t.name),unit:clean(t.unit).toUpperCase(),department:clean(t.department).toUpperCase()}));
+  S.me=me;const m=await api('meta');S.me=m.me;S.subjects=m.subjects;S.me.department=deptOf(S.me.department);const fixD=a=>(a||[]).map(x=>Object.assign({},x,{department:deptOf(x.department)}));S.hods=fixD(m.departments);S.units=fixD(m.units);S.classes=(m.classes||[]).map(c=>({cls:clean(c.cls).toUpperCase(),size:+c.size||'',year:+String(c.year).replace(/\D/g,'')||0}));S.teachers=(m.teachers||[]).map(t=>({name:clean(t.name),unit:clean(t.unit).toUpperCase(),department:deptOf(t.department)}));
   $('#login').classList.add('hide');$('#app').classList.remove('hide');go('home');
 }
 function signOut(){TOKEN=null;LS.set('token',null);needPin=false;$('#app').classList.add('hide');$('#login').classList.remove('hide');$('#pinbox').classList.remove('hide');$('#newpin').classList.add('hide');$('#lp').value='';$('#lbtn').textContent='Sign in'}
