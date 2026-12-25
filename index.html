@@ -233,7 +233,7 @@ const wkDates = w => `${shortD(w.mula)} – ${shortD(addD(w.mula,4))}`;
 function t12(t){let [h,m]=t.split(':').map(Number);const ap=h>=12?'PM':'AM';h=h%12||12;return {s:`${h}.${String(m).padStart(2,'0')}`,ap}}
 function fmtT(s,e){const a=t12(s),b=t12(e);return a.ap===b.ap?`${a.s}-${b.s} ${b.ap}`:`${a.s} ${a.ap}-${b.s} ${b.ap}`}
 const fileWord = s => String(s).split(':')[0].replace(/\b(SL|HL)\b(\s+AND\s+(SL|HL)\b)?/gi,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().split(' ').filter(Boolean).map(w=>w[0].toUpperCase()+w.slice(1)).join('');
-const DEPTS = ['LANGUAGE DEPARTMENT','MATHEMATICS','SCIENCE','SOCIAL SCIENCES'];
+const DEPTS = ['LANGUAGE DEPARTMENT','MATHEMATICS','SCIENCE','SOCIAL SCIENCE'];
 const DAYS = ['','Monday','Tuesday','Wednesday','Thursday','Friday'];
 
 /* ================= AI TOOLS (links only, no API) ================= */
@@ -509,7 +509,7 @@ Rules:
    topic: [no, title, [subtopics], SL hours, HL hours, kind]   subtopic "*" prefix = HL only
    kind: c = content, ia = internal assessment / exploration, pw = practical work (spread over the year), csp = collaborative sciences project, x = exam preparation, t = toolkit */
 const SYL_IB = {
- 'DIGITAL SOCIETY':{dept:'SOCIAL SCIENCES',levels:['SL','HL'],guide:'Digital society guide (first assessment 2024)',topics:[
+ 'DIGITAL SOCIETY':{dept:'SOCIAL SCIENCE',levels:['SL','HL'],guide:'Digital society guide (first assessment 2024)',topics:[
   ['1.1','Introduction: What is digital society?',['A. Digital society has multiple names','B. Uneven access to digital systems','C. Milestones in the development of digital society','D. Digital systems use binary digits','E. The digital is different from the analogue','F. Digitization','G. Digitalization','Concepts 2.1–2.7 and contexts 4.1–4.7 (applied throughout the course)'],12.5,12.5,'c'],
   ['3.1','Data',['A. Data as distinct from information, knowledge and wisdom','B. Types of data','C. Uses of data','D. Data life cycle','E. Ways to collect and organize data','F. Ways of representing data','G. Data security','H. Characteristics and uses of big data and data analytics'],12.5,12.5,'c'],
   ['3.2','Algorithms',['A. Characteristics of an algorithm','B. Components of an algorithm','C. Ways of representing algorithms','D. Uses of algorithms','E. Algorithmic dilemmas'],7.5,7.5,'c'],
@@ -520,7 +520,7 @@ const SYL_IB = {
   ['3.7','Robots and autonomous technologies',['A. Types of robots and autonomous technologies','B. Characteristics of robots and autonomous technologies','C. Evolution of robots and autonomous technologies','D. Robots and autonomous technology dilemmas'],12.5,12.5,'c'],
   ['5','HL extension: challenges and interventions',['*5.1 Global well-being','*5.2 Governance and human rights','*5.3 Sustainable development'],0,90,'c'],
   ['IA','Inquiry project (internal assessment)',['Inquiry focus','Inquiry process document (IPD)','Sources and primary data','Multimedia presentation video','Final submission'],30,30,'ia']]},
- 'BUSINESS MANAGEMENT':{dept:'SOCIAL SCIENCES',levels:['SL','HL'],guide:'Business management guide (first assessment 2024)',topics:[
+ 'BUSINESS MANAGEMENT':{dept:'SOCIAL SCIENCE',levels:['SL','HL'],guide:'Business management guide (first assessment 2024)',topics:[
   ['1','Introduction to business management',['1.1 What is a business?','1.2 Types of business entities','1.3 Business objectives','1.4 Stakeholders','1.5 Growth and evolution','1.6 Multinational companies (MNCs)'],20,20,'c'],
   ['2','Human resource management',['2.1 Introduction to human resource management','2.2 Organizational structure','2.3 Leadership and management','2.4 Motivation and demotivation','*2.5 Organizational (corporate) culture','2.6 Communication','*2.7 Industrial/employee relations'],20,35,'c'],
   ['3','Finance and accounts',['3.1 Introduction to finance','3.2 Sources of finance','3.3 Costs and revenues','3.4 Final accounts','3.5 Profitability and liquidity ratio analysis','*3.6 Efficiency ratio analysis','3.7 Cash flow','3.8 Investment appraisal','*3.9 Budgets'],30,45,'c'],
@@ -529,7 +529,7 @@ const SYL_IB = {
   ['T','Business management toolkit',['SWOT, Ansoff, STEEPLE, decision trees','Force field analysis, critical path analysis','Descriptive statistics, Gantt charts'],10,35,'t'],
   ['P1','Paper 1 pre-released statement research',['Research on the pre-released statement'],5,5,'x'],
   ['IA','Internal assessment: business research project',['Choosing a concept and a real business issue','Supporting documents','Analysis and evaluation','Writing up'],20,20,'ia']]},
- 'ECONOMICS':{dept:'SOCIAL SCIENCES',levels:['SL','HL'],guide:'Economics guide (first assessment 2024)',topics:[
+ 'ECONOMICS':{dept:'SOCIAL SCIENCE',levels:['SL','HL'],guide:'Economics guide (first assessment 2024)',topics:[
   ['1','Introduction to economics',['1.1 What is economics?','1.2 How do economists approach the world?'],10,10,'c'],
   ['2','Microeconomics',['2.1 Demand','2.2 Supply','2.3 Competitive market equilibrium','*2.4 Critique of the maximizing behaviour of consumers and producers','2.5 Elasticity of demand','2.6 Elasticity of supply','2.7 Role of government in microeconomics','2.8 Market failure: externalities and common pool resources','2.9 Market failure: public goods','*2.10 Market failure: asymmetric information','*2.11 Market failure: market power','*2.12 The market’s inability to achieve equity'],35,70,'c'],
   ['3','Macroeconomics',['3.1 Measuring economic activity','3.2 Aggregate demand and aggregate supply','3.3 Macroeconomic objectives','3.4 Economics of inequality and poverty','3.5 Demand management: monetary policy','3.6 Demand management: fiscal policy','3.7 Supply-side policies'],40,75,'c'],
@@ -692,11 +692,17 @@ function ascParse(pages){
 /* ================= API (Apps Script) or preview mock ================= */
 let TOKEN = LS.get('token', null);
 async function api(action, payload={}){
-  if(DEMO){await new Promise(r=>setTimeout(r,120));const f=Mock[action];if(!f)throw new Error('Unknown action '+action);return JSON.parse(JSON.stringify(f(payload)))}
+  if(DEMO){await new Promise(r=>setTimeout(r,120));const f=Mock[action];if(!f)throw new Error('Unknown action '+action);return fixDept(JSON.parse(JSON.stringify(f(payload))))}
   const res=await fetch(API_URL,{method:'POST',body:JSON.stringify({action,payload,token:TOKEN})});
   const j=await res.json();
   if(!j.ok){if(j.error==='SESSION_EXPIRED'){signOut();throw new Error('Your session has ended. Please sign in again.')}throw new Error(j.error||'Server error')}
-  return j.data;
+  return fixDept(j.data);
+}
+/* records saved earlier with another spelling of the department show the current name */
+function fixDept(d){
+  const one=x=>{if(x&&typeof x==='object'&&typeof x.department==='string'&&x.department)x.department=deptOf(x.department);return x};
+  if(Array.isArray(d)) d.forEach(one); else if(d&&typeof d==='object'){one(d);['subjects','units','teachers','departments'].forEach(k=>Array.isArray(d[k])&&d[k].forEach(one))}
+  return d;
 }
 
 /* ---------- sample calendar in the same shape as KMB Calendar (minggu + acara) ---------- */
@@ -737,20 +743,20 @@ const BM_SYL=[
 
 const Mock = {
   db(){
-    let d=LS.get('db',null); if(d&&d.v===9) return d;
-    d={v:9,Classes:[['S25AB',11],['S25F',4],['S25C',20],['S25D',18],['A25B',22],['A25C',21],['S26A',19],['S26B',20],['A26E',17]].map(([cls,size])=>({cls,size:String(size),year:''})),
+    let d=LS.get('db',null); if(d&&d.v===10) return d;
+    d={v:10,Classes:[['S25AB',11],['S25F',4],['S25C',20],['S25D',18],['A25B',22],['A25C',21],['S26A',19],['S26B',20],['A26E',17]].map(([cls,size])=>({cls,size:String(size),year:''})),
       Staff:[
-             {staffNo:'100235',name:'DR AZLINDA BINTI SHAFIE',post:'DS Teacher',department:'SOCIAL SCIENCES',unit:'DIGITAL SOCIETY',role:'user',pin:''},{staffNo:'100236',name:'FARA AI’NI BINTI JAMAL',post:'DS Teacher',department:'SOCIAL SCIENCES',unit:'DIGITAL SOCIETY',role:'user',pin:''},
-             {staffNo:'100901',name:'ENCIK MUHAMAD ZAHIRUDIN BIN MOHTAR',post:'HOD',department:'SOCIAL SCIENCES',unit:'ECONOMICS',role:'user',pin:''},{staffNo:'100902',name:'SAMPLE HOD SCIENCE',post:'HOD',department:'SCIENCE',unit:'BIOLOGY',role:'user',pin:''},{staffNo:'100903',name:'SAMPLE HOD MATHEMATICS',post:'HOD',department:'MATHEMATICS',unit:'MATHEMATICS',role:'user',pin:''},{staffNo:'100904',name:'SAMPLE HOD LANGUAGE',post:'HOD',department:'LANGUAGE DEPARTMENT',unit:'ENGLISH B',role:'user',pin:''},{staffNo:'100234',name:'SURYANI BINTI SULONG',post:'DS Teacher',department:'SOCIAL SCIENCES',unit:'DIGITAL SOCIETY',role:'admin',pin:''},
-             {staffNo:'100611',name:'AHMAD FARID BIN ISMAIL',post:'Business Management Lecturer',department:'SOCIAL SCIENCES',unit:'BUSINESS MANAGEMENT',role:'user',pin:''},
-             {staffNo:'100642',name:'SITI HAJAR BINTI OMAR',post:'Economics Lecturer',department:'SOCIAL SCIENCES',unit:'ECONOMICS',role:'user',pin:''}],
+             {staffNo:'100235',name:'DR AZLINDA BINTI SHAFIE',post:'DS Teacher',department:'SOCIAL SCIENCE',unit:'DIGITAL SOCIETY',role:'user',pin:''},{staffNo:'100236',name:'FARA AI’NI BINTI JAMAL',post:'DS Teacher',department:'SOCIAL SCIENCE',unit:'DIGITAL SOCIETY',role:'user',pin:''},
+             {staffNo:'100901',name:'ENCIK MUHAMAD ZAHIRUDIN BIN MOHTAR',post:'HOD',department:'SOCIAL SCIENCE',unit:'ECONOMICS',role:'user',pin:''},{staffNo:'100902',name:'SAMPLE HOD SCIENCE',post:'HOD',department:'SCIENCE',unit:'BIOLOGY',role:'user',pin:''},{staffNo:'100903',name:'SAMPLE HOD MATHEMATICS',post:'HOD',department:'MATHEMATICS',unit:'MATHEMATICS',role:'user',pin:''},{staffNo:'100904',name:'SAMPLE HOD LANGUAGE',post:'HOD',department:'LANGUAGE DEPARTMENT',unit:'ENGLISH B',role:'user',pin:''},{staffNo:'100234',name:'SURYANI BINTI SULONG',post:'DS Teacher',department:'SOCIAL SCIENCE',unit:'DIGITAL SOCIETY',role:'admin',pin:''},
+             {staffNo:'100611',name:'AHMAD FARID BIN ISMAIL',post:'Business Management Lecturer',department:'SOCIAL SCIENCE',unit:'BUSINESS MANAGEMENT',role:'user',pin:''},
+             {staffNo:'100642',name:'SITI HAJAR BINTI OMAR',post:'Economics Lecturer',department:'SOCIAL SCIENCE',unit:'ECONOMICS',role:'user',pin:''}],
       Subjects:[
-        {subject:'DIGITAL SOCIETY SL',programme:'IB',department:'SOCIAL SCIENCES',unit:'DIGITAL SOCIETY',
+        {subject:'DIGITAL SOCIETY SL',programme:'IB',department:'SOCIAL SCIENCE',unit:'DIGITAL SOCIETY',
          clo:['Demonstrate an understanding of the impacts and implications of digital systems on society and apply interdisciplinary perspectives to analyse these effects.','Demonstrate attributes of the IB learner profile, including critical thinking, communication, and collaboration skills, and develop a sense of confidence and self-determination to participate in digital society.','Integrate concepts, content, and contexts through inquiry-based learning, using their passions, interests, and experiences as a foundation.'],
          refs:['Digital Society for the IB Diploma, Eli Bomfim, Tammy Earle, Michael Fitzpatrick, Carol Hancox, Jonathon Levin, Barbara Stefanics, HODDER Education, 2022','Digital society guide (First assessment 2024)'],
          info:{evaluation:['Internal assessment (inquiry project) 30%','IB examination 70%: Paper 1 40%, Paper 2 30%'],resources:['ManageBac','Digital Society past papers and markschemes']}},
-        {subject:'BUSINESS MANAGEMENT HL',programme:'IB',department:'SOCIAL SCIENCES',unit:'BUSINESS MANAGEMENT',clo:['Develop an understanding of business management theories and apply them to real-world business situations.','Analyse and evaluate business decisions using a range of tools and techniques.'],refs:['Business Management guide (First assessment 2024)']},
-        {subject:'ECONOMICS SL',programme:'IB',department:'SOCIAL SCIENCES',unit:'ECONOMICS',clo:[],refs:[]},
+        {subject:'BUSINESS MANAGEMENT HL',programme:'IB',department:'SOCIAL SCIENCE',unit:'BUSINESS MANAGEMENT',clo:['Develop an understanding of business management theories and apply them to real-world business situations.','Analyse and evaluate business decisions using a range of tools and techniques.'],refs:['Business Management guide (First assessment 2024)']},
+        {subject:'ECONOMICS SL',programme:'IB',department:'SOCIAL SCIENCE',unit:'ECONOMICS',clo:[],refs:[]},
         {subject:'CSC 1314 COMPUTER PROGRAMMING',programme:'FET',department:'SCIENCE',unit:'FET COMPUTING',clo:[],refs:[]}],
       Syllabus:[{subject:'DIGITAL SOCIETY SL',topics:DS_SYL},{subject:'BUSINESS MANAGEMENT HL',topics:BM_SYL}],
       SOW:[], Plans:[],
