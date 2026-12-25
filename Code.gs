@@ -71,9 +71,9 @@ const ACTIONS = {
   },
   getSyllabus: p => find_('Syllabus', 'subject', p.subject) || { subject: p.subject, topics: [] },
   saveSyllabus: (p, me) => { upsert_('Syllabus', 'subject', { subject: p.subject, topics: p.topics || [], updatedBy: me.name, updatedAt: now_() }); return true; },
-  listSOW: p => rows_('SOW').filter(r => (!p.department || r.department === p.department) && (!p.unit || r.unit === p.unit) && (!p.subject || r.subject === p.subject))
+  listSOW: (p, me) => rows_('SOW').filter(r => canSee_(r, me) && (!p.department || r.department === p.department) && (!p.unit || r.unit === p.unit) && (!p.subject || r.subject === p.subject))
                  .map(r => { const o = Object.assign({}, r); o.weeks = (r.rows || []).filter(x => x.week).length; delete o.rows; return o; }),
-  getSOW: p => { const r = find_('SOW', 'id', p.id); if (!r) throw new Error('Scheme of work not found.'); return r; },
+  getSOW: (p, me) => { const r = find_('SOW', 'id', p.id); if (!r) throw new Error('Scheme of work not found.'); if (!canSee_(r, me)) throw new Error('This scheme of work belongs to another unit.'); return r; },
   saveSOW: (p, me) => {
     const lock = LockService.getScriptLock(); lock.waitLock(20000);
     try {
@@ -104,7 +104,7 @@ const ACTIONS = {
   listPlans: (p, me) => rows_('Plans').filter(r => r.staffNo === me.staffNo).map(r => ({ id: r.id, sowId: r.sowId, cls: r.cls, week: r.week, part: r.part, topic: (r.data || {}).topic || '', updatedAt: r.updatedAt })),
   getPlan: (p, me) => { const r = find_('Plans', 'id', p.id); if (!r || r.staffNo !== me.staffNo) throw new Error('Plan not found.'); return r; },
   savePlan: (p, me) => {
-    const id = p.id || [me.staffNo, p.sowId, p.cls, p.week, p.part || 0].join('|');
+    const id = [me.staffNo, p.sowId, p.cls, p.week, p.part || 0].join('|'); // always the signed-in lecturer's own plan
     upsert_('Plans', 'id', { id: id, staffNo: me.staffNo, sowId: p.sowId, cls: p.cls, week: p.week, part: p.part || 0, data: p.data, updatedAt: now_() });
     return { id: id };
   },
@@ -166,6 +166,13 @@ function calendar_() {
 /* Head of Department = the Staff row whose post says HOD (or Head of Department / Ketua Jabatan), matched by department */
 const isHod_ = post => /\bHOD\b|head of (the )?([\w&]+ )*department|ketua jabatan/i.test(post || '') && !/deputy|assistant|acting for|timbalan|penolong/i.test(post || '');
 function hods_(staff) { return staff.filter(s => isHod_(s.post)).map(s => ({ department: s.department, hodName: s.name })); }
+/* who can see a scheme of work: its own unit, the teachers ticked in it, its coordinator, the HOD of that department, and admins */
+function canSee_(s, me) {
+  const nm = x => String(x || '').trim().replace(/\s+/g, ' ').toUpperCase();
+  if (me.role === 'admin' || s.coordinatorNo === me.staffNo) return true;
+  if (nm(s.department) === nm(me.department) && (nm(s.unit) === nm(me.unit) || isHod_(me.post))) return true;
+  return ((s.info || {}).teachers || []).some(n => nm(n) === nm(me.name));
+}
 /* units per department, from the Staff tab */
 function units_(staff) {
   const seen = {};

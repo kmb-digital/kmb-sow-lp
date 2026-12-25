@@ -766,6 +766,7 @@ const Mock = {
   },
   save(d){LS.set('db',d)},
   me(){const d=this.db(),no=LS.get('demoMe',null),r=d.Staff.find(s=>s.staffNo===no);if(!r)throw new Error('SESSION_EXPIRED');return r},
+  canSee(s,me){const isHod_=p=>/\bHOD\b/i.test(p);const nm = x => String(x || '').trim().replace(/\s+/g, ' ').toUpperCase();   if (me.role === 'admin' || s.coordinatorNo === me.staffNo) return true;   if (nm(s.department) === nm(me.department) && (nm(s.unit) === nm(me.unit) || isHod_(me.post))) return true;   return ((s.info || {}).teachers || []).some(n => nm(n) === nm(me.name));},
   pub(r){return {staffNo:r.staffNo,name:r.name,post:r.post,department:r.department,unit:r.unit,role:r.role}},
   now(){const d=new Date();return `${iso(d)} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`},
   login(p){const d=Mock.db(),r=d.Staff.find(s=>s.staffNo===String(p.staffNo).trim());if(!r)throw new Error('Staff number not found. Ask the Digitalization Unit to add you.');if(!r.pin)return {needPin:true,name:r.name};if(String(p.pin)!==r.pin)throw new Error('Wrong PIN.');LS.set('demoMe',r.staffNo);return {token:'demo',me:Mock.pub(r)}},
@@ -775,8 +776,8 @@ const Mock = {
   saveSubject(p){const d=Mock.db(),me=Mock.me();if(!p.subject)throw new Error('Subject name is required.');p.subject=clean(p.subject).toUpperCase();const i=d.Subjects.findIndex(s=>s.subject===p.subject);const rec=Object.assign({},i>=0?d.Subjects[i]:{},p,{updatedBy:me.name,updatedAt:Mock.now()});if(i>=0)d.Subjects[i]=rec;else d.Subjects.push(rec);Mock.save(d);return d.Subjects},
   getSyllabus(p){return Mock.db().Syllabus.find(s=>s.subject===p.subject)||{subject:p.subject,topics:[]}},
   saveSyllabus(p){const d=Mock.db(),i=d.Syllabus.findIndex(s=>s.subject===p.subject);const rec={subject:p.subject,topics:p.topics||[]};if(i>=0)d.Syllabus[i]=rec;else d.Syllabus.push(rec);Mock.save(d);return true},
-  listSOW(p){return Mock.db().SOW.filter(r=>(!p.department||r.department===p.department)&&(!p.unit||r.unit===p.unit)&&(!p.subject||r.subject===p.subject)).map(r=>{const o=Object.assign({},r);o.weeks=r.rows.filter(x=>x.week).length;delete o.rows;return o})},
-  getSOW(p){const r=Mock.db().SOW.find(s=>s.id===p.id);if(!r)throw new Error('Scheme of work not found.');return r},
+  listSOW(p){const me=Mock.me();return Mock.db().SOW.filter(r=>Mock.canSee(r,me)&&(!p.department||r.department===p.department)&&(!p.unit||r.unit===p.unit)&&(!p.subject||r.subject===p.subject)).map(r=>{const o=Object.assign({},r);o.weeks=r.rows.filter(x=>x.week).length;delete o.rows;return o})},
+  getSOW(p){const r=Mock.db().SOW.find(s=>s.id===p.id);if(!r)throw new Error('Scheme of work not found.');if(!Mock.canSee(r,Mock.me()))throw new Error('This scheme of work belongs to another unit.');return r},
   saveSOW(p){const d=Mock.db(),me=Mock.me();if(!p.id){const dup=d.SOW.find(s=>s.subject===p.subject&&String(s.year)===String(p.year)&&String(s.semester)===String(p.semester)&&s.termId===p.termId);if(dup){if(dup.coordinatorNo!==me.staffNo&&me.role!=='admin')throw new Error(`${dup.coordinatorName} has already published ${dup.subject} Year ${dup.year} Semester ${dup.semester} for ${dup.termLabel}. Open it from the library instead.`);p.id=dup.id}}
     const i=p.id?d.SOW.findIndex(s=>s.id===p.id):-1,old=i>=0?d.SOW[i]:null;
     if(old&&old.coordinatorNo!==me.staffNo&&me.role!=='admin')throw new Error('Only '+old.coordinatorName+' or an admin can change this scheme of work.');
@@ -787,7 +788,7 @@ const Mock = {
   saveTimetable(p){const d=Mock.db(),me=Mock.me(),rec={staffNo:me.staffNo,classes:p.classes||[],slots:p.slots||[],updatedAt:Mock.now()},i=d.Timetables.findIndex(t=>t.staffNo===me.staffNo);if(i>=0)d.Timetables[i]=rec;else d.Timetables.push(rec);Mock.save(d);return true},
   listPlans(){const me=Mock.me();return Mock.db().Plans.filter(r=>r.staffNo===me.staffNo).map(r=>({id:r.id,sowId:r.sowId,cls:r.cls,week:r.week,part:r.part,topic:(r.data||{}).topic||'',updatedAt:r.updatedAt}))},
   getPlan(p){const me=Mock.me(),r=Mock.db().Plans.find(x=>x.id===p.id);if(!r||r.staffNo!==me.staffNo)throw new Error('Plan not found.');return r},
-  savePlan(p){const d=Mock.db(),me=Mock.me(),id=p.id||[me.staffNo,p.sowId,p.cls,p.week,p.part||0].join('|'),rec={id,staffNo:me.staffNo,sowId:p.sowId,cls:p.cls,week:p.week,part:p.part||0,data:p.data,updatedAt:Mock.now()},i=d.Plans.findIndex(x=>x.id===id);if(i>=0)d.Plans[i]=rec;else d.Plans.push(rec);Mock.save(d);return {id}},
+  savePlan(p){const d=Mock.db(),me=Mock.me(),id=[me.staffNo,p.sowId,p.cls,p.week,p.part||0].join('|'),rec={id,staffNo:me.staffNo,sowId:p.sowId,cls:p.cls,week:p.week,part:p.part||0,data:p.data,updatedAt:Mock.now()},i=d.Plans.findIndex(x=>x.id===id);if(i>=0)d.Plans[i]=rec;else d.Plans.push(rec);Mock.save(d);return {id}},
   resetPin(p){const d=Mock.db(),me=Mock.me();if(me.role!=='admin')throw new Error('Admins only.');const r=d.Staff.find(s=>s.staffNo===p.staffNo);if(!r)throw new Error('Staff number not found.');r.pin='';Mock.save(d);return true}
 };
 
@@ -851,8 +852,8 @@ async function vHome(){
      <ol><li><b>Choose</b>The scheme of work you teach from</li><li><b>Timetable</b>Upload once, dates fill in</li><li><b>Complete</b>Send to Claude, ChatGPT, Gemini or Copilot</li></ol>
      <div class="cta"><button class="btn amb" data-go="lp">Generate a lesson plan</button><span class="who2">Copy into OneNote or Word</span></div></div>
    </div></section>
-   <section class="sec"><div class="sechead"><h2>Schemes of work library</h2><span class="mute sm" id="libn"></span></div><div id="lib"><p class="mute">Loading…</p></div></section>
-   <section class="sec two"><div><h2 style="font-size:24px">My recent lesson plans</h2><div class="list" id="recent"><p class="mute">Loading…</p></div></div>
+   <section class="sec"><div class="sechead"><h2>${seesAll()?'Schemes of work library':'My unit’s schemes of work'}</h2><span class="mute sm" id="libn"></span></div><div id="lib"><p class="mute">Loading…</p></div></section>
+   <section class="sec two"><div><h2 style="font-size:24px;margin-bottom:2px">My recent lesson plans</h2><p class="sm mute" style="margin:0 0 10px">Only you can see your lesson plans.</p><div class="list" id="recent"><p class="mute">Loading…</p></div></div>
     <div><h2 style="font-size:24px">My timetable</h2><div id="ttsum" class="card"><p class="mute" style="margin:0">Loading…</p></div></div></section>`;
   try{
     const [sows,plans,tt]=await Promise.all([api('listSOW',{}),api('listPlans'),ensureTT()]);
@@ -862,13 +863,15 @@ async function vHome(){
     $('#ttsum').innerHTML=tt.slots.length?`<p style="margin:0 0 8px"><b>${tt.classes.length} classes · ${tt.slots.length} lessons a week</b></p><div class="chips">${tt.classes.map(c=>`<span class="pill">${esc(c.cls)} · ${sizeTxt(c)}Year ${c.year}</span>`).join('')}</div><button class="btn sm" data-go="tt" style="margin-top:12px">Update timetable</button>`:'<p style="margin:0 0 10px">Not uploaded yet. Upload it once a semester so lesson plan dates fill in by themselves.</p><button class="btn pri sm" data-go="tt">Add my timetable</button>';
   }catch(e){toast(e.message)}
 }
+/* admins see every unit; everyone else gets only what the server allows (own unit, or own department for a HOD) */
+const seesAll=()=>S.me.role==='admin';
 function drawLib(sows){
   const depts=[...new Set(sows.map(s=>s.department))].sort();
   if(libDept&&!depts.includes(libDept)) libDept='';
   $('#libn').textContent=`${sows.length} published`;
   const show=sows.filter(s=>!libDept||s.department===libDept), byU={};
   show.forEach(s=>{const k=s.department+'|'+s.unit;(byU[k]=byU[k]||[]).push(s)});
-  $('#lib').innerHTML=`<div class="chips" style="margin-bottom:6px"><button class="chip ${libDept?'':'on'}" data-dept="">All departments</button>${depts.map(d=>`<button class="chip ${d===libDept?'on':''}" data-dept="${esc(d)}">${esc(d)}<small>${sows.filter(s=>s.department===d).length} schemes</small></button>`).join('')}</div>
+  $('#lib').innerHTML=`<div class="chips" style="margin-bottom:6px${depts.length>1?'':';display:none'}"><button class="chip ${libDept?'':'on'}" data-dept="">All departments</button>${depts.map(d=>`<button class="chip ${d===libDept?'on':''}" data-dept="${esc(d)}">${esc(d)}<small>${(n=>n+' scheme'+(n===1?'':'s'))(sows.filter(s=>s.department===d).length)}</small></button>`).join('')}</div>
    ${Object.keys(byU).sort().map(k=>{const [d,u]=k.split('|');return `<div class="unit"><h3>${esc(u)} <span class="pill">${esc(d)}</span></h3><div class="sows">${byU[k].sort((a,b)=>a.subject.localeCompare(b.subject)||a.year-b.year).map(sowCard).join('')}</div></div>`}).join('')||'<div class="empty">No schemes of work published yet. A Subject Coordinator can create the first one.</div>'}`;
   $('#lib').querySelectorAll('[data-dept]').forEach(b=>b.onclick=()=>{libDept=b.dataset.dept;drawLib(sows)});
   bindSowCards($('#lib'));
@@ -1084,7 +1087,7 @@ async function vLP(){
     let body='';
     if(L.step===1){
       const all=await api('listSOW',{}), mine=all.filter(s=>s.unit===S.me.unit), list=L.all?all:(mine.length?mine:all);
-      body=`<div class="chips" style="margin-bottom:12px"><button class="chip ${L.all?'':'on'}" data-all="0">My unit${S.me.unit?' · '+esc(S.me.unit):''}</button><button class="chip ${L.all?'on':''}" data-all="1">All schemes of work</button></div>
+      body=`<div class="chips" style="margin-bottom:12px${all.length>mine.length?'':';display:none'}"><button class="chip ${L.all?'':'on'}" data-all="0">My unit${S.me.unit?' · '+esc(S.me.unit):''}</button><button class="chip ${L.all?'on':''}" data-all="1">All schemes of work</button></div>
       <div class="sowpick">${list.map(s=>`<button data-pick="${esc(s.id)}" class="${s.id===L.sowId?'on':''}"><span><b>${esc(s.subject)}</b><br><span class="sm mute">Year ${esc(s.year)} · Semester ${esc(s.semester)} · ${esc(s.termLabel)} · ${s.weeks} weeks · ${esc(s.coordinatorName)}</span></span><span class="pill ${s.programme==='FET'?'fet':'ib'}">${esc(s.programme)}</span></button>`).join('')||'<div class="empty">No schemes of work yet. Ask your Subject Coordinator to publish one.</div>'}</div>`;
     } else if(L.step===2){
       body=ttEditor(tt,true);
