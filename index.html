@@ -478,6 +478,46 @@ Rules:
 - Join periods that follow each other for the same class into one row (for example 11:50 to 13:30).
 - Class is the class code as written (for example S25AB).`}
 
+/* aSc teacher timetable parser: pages = [{items:[{str,x,y,w,h}]}] */
+function ascParse(pages){
+  const out=[];
+  for(const pg of pages){
+    const it=pg.items.filter(i=>i.str.trim());
+    const g=it.find(i=>/^Guru\s+/.test(i.str)); if(!g) continue;
+    const teacher=g.str.replace(/^Guru\s+/,'').trim();
+    const hdr=it.filter(i=>/^\d{1,2}:\d{2}-\d{1,2}:\d{2}$/.test(i.str.trim())||/^BREAK$/i.test(i.str.trim())).sort((a,b)=>a.x-b.x);
+    const cols=hdr.map(h=>({c:h.x+h.w/2,t:h.str.trim()}));
+    const colAt=x=>{let best=0,d=1e9;cols.forEach((c,i)=>{const dd=Math.abs(c.c-x);if(dd<d){d=dd;best=i}});return best};
+    const days=['Mo','Tu','We','Th','Fr'].map((d,i)=>{const l=it.find(x=>x.str.trim()===d);return l?{day:i+1,y:l.y}:null}).filter(Boolean);
+    const slots=[];
+    for(const r of days){
+      const top=r.y+46;
+      const tl=it.filter(i=>i.h<12&&Math.abs(i.y-top)<7).sort((a,b)=>a.x-b.x);
+      const cards=[];
+      for(const i of tl){const room=/LAB|BILIK|DEWAN|^BK|^[A-Z]{1,4}\d{1,3}$/.test(i.str.trim());if(room&&cards.length)cards[cards.length-1].room=i.str.trim();else cards.push({x:i.x,subj:i.str.trim()})}
+      for(const c of cards){
+        const nextX=(cards[cards.indexOf(c)+1]||{x:1e9}).x;
+        const big=it.filter(i=>i.h>=14&&i.y<top&&i.y>r.y-50&&i.x>=c.x-6&&i.x<nextX-2).sort((a,b)=>b.y-a.y);
+        if(!big.length) continue;
+        const txt=big.map(b=>b.str.trim()).join('');
+        const codes=txt.split('/').map(s=>s.trim()).filter(Boolean);
+        if(!codes.length||codes.length>3||!codes.every(s=>/^[A-Z]\d{2}[A-Z]$/.test(s))) continue;
+        const center=big.reduce((a,b)=>a+b.x+b.w/2,0)/big.length, end=2*center-c.x;
+        const c1=colAt(c.x+20), c2=Math.max(c1,colAt(end-20));
+        const t1=cols[c1].t.split('-')[0], t2=cols[c2].t.split('-')[1];
+        const hm=t=>{let [h,m]=t.split(':').map(Number);if(h<7)h+=12;return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')};
+        const s=hm(t1),e=hm(t2);
+        if(s>='13:30') continue;
+        codes.sort();
+        const pre=codes[0].slice(0,3), cls=codes.every(x=>x.slice(0,3)===pre)?pre+codes.map(x=>x[3]).join(''):codes.join('/');
+        slots.push({day:r.day,s,e,cls,subj:c.subj,room:c.room||'',periods:c2-c1+1-(cols.slice(c1,c2+1).filter(x=>/BREAK/i.test(x.t)).length)});
+      }
+    }
+    out.push({teacher,slots});
+  }
+  return out;
+}
+
 /* ================= API (Apps Script) or preview mock ================= */
 let TOKEN = LS.get('token', null);
 async function api(action, payload={}){
@@ -848,8 +888,12 @@ function ttEditor(tt){
   return `<div class="two"><div class="card"><h3>My classes</h3><p class="sm mute" style="margin-top:0">Class size and year are used for the lesson plan and the AI prompt.</p>
     <div id="tt_cls">${tt.classes.map((c,i)=>`<div class="grid2" style="grid-template-columns:repeat(3,minmax(0,1fr));align-items:end"><div><label class="f">Class</label><input value="${esc(c.cls)}" data-c="${i}|cls"></div><div><label class="f">Students</label><input type="number" min="1" value="${esc(c.size)}" data-c="${i}|size"></div><div><label class="f">Year</label><select data-c="${i}|year">${[1,2].map(y=>`<option value="${y}" ${+c.year===y?'selected':''}>Year ${y}</option>`).join('')}</select></div></div>`).join('')||'<p class="mute">No classes yet.</p>'}</div>
     <button class="btn sm" id="tt_addc" style="margin-top:10px">+ Add class</button></div>
-   <div class="card"><h3>Read it from your aSc timetable PDF</h3><p class="sm mute" style="margin-top:0">Choose an AI tool, attach your aSc timetable PDF, paste the prompt, then paste the table it gives below.</p>
-    ${aiButtons('tt')}<textarea id="tt_paste" placeholder="Paste the timetable table from the AI here…" style="min-height:80px"></textarea><button class="btn amb" id="tt_read" style="width:100%;margin-top:8px">Read the timetable</button></div></div>
+   <div class="card"><h3>Upload your aSc timetable PDF</h3><p class="sm mute" style="margin-top:0">Use the teachers' timetable PDF from the Timetable Unit (one teacher per page). The app finds your page and reads your classes and periods.</p>
+    <input type="file" id="tt_pdf" accept=".pdf,application/pdf">
+    <div id="tt_asc"></div>
+    <details style="margin-top:12px"><summary class="sm" style="cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600">PDF not read? Use an AI tool instead</summary>
+    <p class="sm mute" style="margin-top:0">Choose an AI tool, attach your timetable PDF, paste the prompt, then paste the table it gives below.</p>
+    ${aiButtons('tt')}<textarea id="tt_paste" placeholder="Paste the timetable table from the AI here…" style="min-height:80px"></textarea><button class="btn amb" id="tt_read" style="width:100%;margin-top:8px">Read the timetable</button></details></div></div>
    <div class="card" style="margin-top:14px"><div class="sechead"><h3 style="margin:0;flex:1">Lessons each week</h3><button class="btn sm" id="tt_adds">+ Add lesson</button></div>
     <div class="scroll"><table class="stack"><thead><tr><th>Day</th><th>Start</th><th>End</th><th>Class</th><th></th></tr></thead><tbody>
     ${tt.slots.map((s,i)=>`<tr><td><select data-s="${i}|day">${[1,2,3,4,5].map(d=>`<option value="${d}" ${+s.day===d?'selected':''}>${DAYS[d]}</option>`).join('')}</select></td><td><input type="time" value="${esc(s.s)}" data-s="${i}|s"></td><td><input type="time" value="${esc(s.e)}" data-s="${i}|e"></td><td><select data-s="${i}|cls">${tt.classes.map(c=>`<option ${c.cls===s.cls?'selected':''}>${esc(c.cls)}</option>`).join('')}</select></td><td><button class="btn sm ghost" data-sdel="${i}" aria-label="Remove lesson">✕</button></td></tr>`).join('')}</tbody></table></div>
@@ -858,6 +902,11 @@ function ttEditor(tt){
 function bindTT(V){
   const tt=S.tt;
   bindAI(V.querySelector('[data-aigroup="tt"]'),()=>ttPrompt(S.me.name));
+  $('#tt_pdf').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('#tt_asc').innerHTML='<p class="sm mute">Reading the timetable…</p>';
+    try{const list=ascParse(await pdfPages(f)).filter(x=>x.teacher);if(!list.length)throw new Error('No aSc teacher timetables found in this PDF.');
+      const me=bestTeacher(list,S.me.name);ASC={list:list.sort((a,b)=>a.teacher.localeCompare(b.teacher)),pick:(me||list[0]).teacher};drawAsc()}
+    catch(err){$('#tt_asc').innerHTML=`<p class="sm" style="color:var(--terra)">${esc(err.message)} You can still use an AI tool below.</p>`}};
+  drawAsc();
   V.querySelectorAll('[data-c]').forEach(el=>el.onchange=()=>{const [i,k]=el.dataset.c.split('|');tt.classes[i][k]=k==='cls'?clean(el.value).toUpperCase():+el.value;rerenderTT()});
   V.querySelectorAll('[data-s]').forEach(el=>el.onchange=()=>{const [i,k]=el.dataset.s.split('|');tt.slots[i][k]=k==='day'?+el.value:el.value});
   V.querySelectorAll('[data-sdel]').forEach(b=>b.onclick=()=>{tt.slots.splice(+b.dataset.sdel,1);rerenderTT()});
@@ -869,8 +918,29 @@ function bindTT(V){
     const hm=t=>{const m=String(t).match(/(\d{1,2})[:.](\d{2})/);return m?`${m[1].padStart(2,'0')}:${m[2]}`:''};
     const slots=R.slice(1).map(r=>({day:dn(r[iD]),s:hm(r[iS]),e:hm(r[iE]),cls:clean(r[iC]).toUpperCase()})).filter(s=>s.day&&s.s&&s.e&&s.cls);
     if(!slots.length)return toast('No lessons found in the table.');
-    tt.slots=slots;for(const c of [...new Set(slots.map(s=>s.cls))]) if(!tt.classes.some(x=>x.cls===c)) tt.classes.push({cls:c,size:20,year:1});
+    tt.slots=slots;for(const c of [...new Set(slots.map(s=>s.cls))]) if(!tt.classes.some(x=>x.cls===c)) tt.classes.push({cls:c,size:20,year:yearOfClass(c)});
     toast(`${slots.length} lessons read. Check class sizes and years.`);rerenderTT()};
+}
+let ASC=null;
+function loadScript(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error('Could not load the PDF reader. Check your internet connection.'));document.head.append(s)})}
+async function pdfPages(file){
+  if(!window.pdfjsLib){await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js');await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');try{pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'}catch(e){}}
+  const doc=await pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise, pages=[];
+  for(let p=1;p<=doc.numPages;p++){const pg=await doc.getPage(p),tc=await pg.getTextContent();pages.push({items:tc.items.map(i=>({str:i.str,x:i.transform[4],y:i.transform[5],w:i.width,h:i.height}))})}
+  return pages;
+}
+function yearOfClass(code){const m=String(code).match(/^[A-Z](\d{2})/);if(!m)return 1;const d=new Date(),y=(d.getFullYear()-(2000+ +m[1]))+(d.getMonth()>=5?1:0);return Math.min(2,Math.max(1,y))}
+function bestTeacher(list,name){const toks=String(name).toUpperCase().split(/\s+/).filter(t=>t.length>2&&!/^(BIN|BINTI|BT|BTE)$/.test(t));let best=null,score=0;for(const t of list){const s=toks.filter(k=>t.teacher.toUpperCase().includes(k)).length;if(s>score){score=s;best=t}}return best}
+function drawAsc(){
+  const box=$('#tt_asc');if(!box||!ASC)return;
+  const t=ASC.list.find(x=>x.teacher===ASC.pick)||{slots:[]};
+  box.innerHTML=`<label class="f" for="asc_t">Your name in the timetable</label><select id="asc_t">${ASC.list.map(x=>`<option ${x.teacher===ASC.pick?'selected':''}>${esc(x.teacher)}</option>`).join('')}</select>
+   ${t.slots.length?`<div class="scroll" style="margin-top:10px"><table class="stack"><thead><tr><th>Day</th><th>Time</th><th>Class</th><th>Subject</th></tr></thead><tbody>${t.slots.map(s=>`<tr><td>${DAYS[s.day]}</td><td>${esc(fmtT(s.s,s.e))} · ${s.periods} period${s.periods>1?'s':''}</td><td><b>${esc(s.cls)}</b></td><td>${esc(s.subj)}${s.room?' · '+esc(s.room):''}</td></tr>`).join('')}</tbody></table></div>
+   <button class="btn amb" id="asc_use" style="width:100%;margin-top:10px">Use these ${t.slots.length} lessons</button>`:'<p class="sm mute">No regular lessons found on this page (remedial and afternoon activities are left out).</p>'}`;
+  $('#asc_t').onchange=e=>{ASC.pick=e.target.value;drawAsc()};
+  const u=$('#asc_use');if(u)u.onclick=()=>{const tt=S.tt;tt.slots=t.slots.map(s=>({day:s.day,s:s.s,e:s.e,cls:s.cls}));
+    for(const c of [...new Set(t.slots.map(s=>s.cls))]) if(!tt.classes.some(x=>x.cls===c)) tt.classes.push({cls:c,size:20,year:yearOfClass(c)});
+    tt.classes=tt.classes.filter(c=>t.slots.some(s=>s.cls===c.cls));ASC=null;toast(`${tt.slots.length} lessons added. Check class sizes, then save.`,4000);rerenderTT()};
 }
 function rerenderTT(){if(view==='tt')vTT();else vLP()}
 async function saveTT(){S.tt.classes=S.tt.classes.filter(c=>c.cls);await api('saveTimetable',{classes:S.tt.classes,slots:S.tt.slots})}
