@@ -11,6 +11,7 @@ Akaun Google: **admin@kmb-digital-unit.net** · GitHub: **kmb-digital** · Repo 
    - staffNo (no gaji), name (nama penuh), post (contoh: DS Teacher), department, unit, role (`admin` atau `user`)
    - **Biarkan lajur pinHash dan salt kosong.** Pensyarah akan cipta PIN sendiri semasa log masuk kali pertama.
    - Gunakan nama jabatan yang sama untuk semua: LANGUAGE DEPARTMENT, MATHEMATICS, SCIENCE, SOCIAL SCIENCES. Business Management diletakkan di bawah SOCIAL SCIENCES.
+   - Buka tab **Departments** dan isi nama Ketua Jabatan (hodName) bagi setiap jabatan. Nama ini keluar sendiri dalam scheme of work dan lesson plan.
 5. Tab **Settings** sudah ada link KMB Calendar (CALENDAR_API). Tukar hanya jika link /exec KMB Calendar berubah.
 6. **Deploy → New deployment → Web app**
    - Execute as: **Me**

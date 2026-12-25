@@ -12,6 +12,7 @@ const TOKEN_HOURS = 6;
 
 const TABS = {
   Staff:      ['staffNo','name','post','department','unit','role','pinHash','salt','lastLogin'],
+  Departments:['department','hodName'],
   Subjects:   ['subject','programme','department','unit','clo','refs','hodName','hodPost','updatedBy','updatedAt','info'],
   Syllabus:   ['subject','topics','updatedBy','updatedAt'],
   SOW:        ['id','subject','programme','department','unit','year','semester','batch','termId','termLabel','rows','coordinatorNo','coordinatorName','status','publishedAt','updatedAt','info'],
@@ -34,6 +35,8 @@ function setup() {
   });
   const st = ss.getSheetByName('Settings');
   if (st.getLastRow() < 2) st.getRange(2, 1, 2, 2).setValues([['CALENDAR_API', CALENDAR_API_DEFAULT], ['FET_TEMPLATE', 'coming']]);
+  const dp = ss.getSheetByName('Departments');
+  if (dp.getLastRow() < 2) dp.getRange(2, 1, 4, 1).setValues([['LANGUAGE DEPARTMENT'], ['MATHEMATICS'], ['SCIENCE'], ['SOCIAL SCIENCES']]);
   ss.getSheetByName('Staff').getRange('A:A').setNumberFormat('@'); // keep staff numbers as text
 }
 
@@ -57,7 +60,7 @@ function doPost(e) {
 }
 
 const ACTIONS = {
-  meta: (p, me) => ({ me: pub_(me), subjects: rows_('Subjects'), staffCount: rows_('Staff').length, fetTemplate: setting_('FET_TEMPLATE') }),
+  meta: (p, me) => ({ me: pub_(me), subjects: rows_('Subjects'), departments: book_().getSheetByName('Departments') ? rows_('Departments') : [], staffCount: rows_('Staff').length, fetTemplate: setting_('FET_TEMPLATE') }),
   calendar: () => calendar_(),
   saveSubject: (p, me) => {
     if (!p.subject) throw new Error('Subject name is required.');
