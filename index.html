@@ -232,7 +232,7 @@ const wkDates = w => `${shortD(w.mula)} – ${shortD(addD(w.mula,4))}`;
 function t12(t){let [h,m]=t.split(':').map(Number);const ap=h>=12?'PM':'AM';h=h%12||12;return {s:`${h}.${String(m).padStart(2,'0')}`,ap}}
 function fmtT(s,e){const a=t12(s),b=t12(e);return a.ap===b.ap?`${a.s}-${b.s} ${b.ap}`:`${a.s} ${a.ap}-${b.s} ${b.ap}`}
 const fileWord = s => String(s).split(':')[0].replace(/\b(SL|HL)\b(\s+AND\s+(SL|HL)\b)?/gi,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().split(' ').filter(Boolean).map(w=>w[0].toUpperCase()+w.slice(1)).join('');
-const DEPTS = ['LANGUAGE DEPARTMENT','MATHEMATICS','SCIENCE','SOCIAL SCIENCES','MANAGEMENT DEPARTMENT'];
+const DEPTS = ['LANGUAGE DEPARTMENT','MATHEMATICS','SCIENCE','SOCIAL SCIENCES'];
 const DAYS = ['','Monday','Tuesday','Wednesday','Thursday','Friday'];
 
 /* ================= AI TOOLS (links only, no API) ================= */
@@ -418,21 +418,38 @@ async function copyOneNote(p){
 /* ================= DOCX: scheme of work (landscape) ================= */
 async function sowDocx(sow,subj){
   const x=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-  const run=(t,o={})=>`<w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/>${o.b?'<w:b/>':''}<w:sz w:val="${o.sz||18}"/></w:rPr><w:t xml:space="preserve">${x(t)}</w:t></w:r>`;
+  const run=(t,o={})=>`<w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/>${o.b?'<w:b/>':''}${o.i?'<w:i/>':''}<w:sz w:val="${o.sz||18}"/></w:rPr><w:t xml:space="preserve">${x(t)}</w:t></w:r>`;
   const par=(t,o={})=>`<w:p><w:pPr><w:spacing w:after="${o.after??40}"/>${o.c?'<w:jc w:val="center"/>':''}</w:pPr>${run(t,o)}</w:p>`;
-  const W=[900,1700,2600,4300,5900];
+  const info=(sow.info&&!Array.isArray(sow.info))?sow.info:{}, si=(subj&&subj.info&&!Array.isArray(subj.info))?subj.info:{};
+  const W=[2300,3200,4600,5300];
   const cell=(c,w,o={})=>`<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${o.span?`<w:gridSpan w:val="${o.span}"/>`:''}${o.fill?`<w:shd w:val="clear" w:color="auto" w:fill="${o.fill}"/>`:''}</w:tcPr>${c}</w:tc>`;
   const multi=a=>a.length?a.map(t=>par(t)).join(''):par('');
-  const hdr=`<w:tr><w:trPr><w:tblHeader/><w:cantSplit/></w:trPr>${['Week','Dates','Topic','Sub-topic / Content','Topic Learning Outcomes'].map((h,i)=>cell(par(h,{b:1}),W[i],{fill:'D9E2F3'})).join('')}</w:tr>`;
-  const body=sow.rows.map(r=>r.special?`<w:tr><w:trPr><w:cantSplit/></w:trPr>${cell(par('—'),W[0],{fill:'F2F2F2'})}${cell(par(wkDates(r)),W[1],{fill:'F2F2F2'})}${cell(par(r.special,{b:1}),W[2]+W[3]+W[4],{span:3,fill:'F2F2F2'})}</w:tr>`:
-    `<w:tr><w:trPr><w:cantSplit/></w:trPr>${cell(par(String(r.week)),W[0])}${cell(par(wkDates(r))+(r.remark?par(r.remark,{sz:16}):''),W[1])}${cell(par(r.topic,{b:1}),W[2])}${cell(multi(String(r.sub).split(';').map(s=>s.trim()).filter(Boolean)),W[3])}${cell(multi((r.tlo||[]).map((t,i)=>`${i+1}. ${t}`)),W[4])}</w:tr>`).join('');
+  // join weeks that teach the same topic into one row, as in the KMB scheme of work
+  const blocks=[];
+  for(const r of sow.rows){const lb=blocks[blocks.length-1];
+    if(!r.special&&lb&&!lb.special&&lb.topic===String(r.topic).replace(/ \(continued\)$/,'')){lb.to=r;lb.subs.push(...String(r.sub).split(';').map(t=>t.trim()).filter(t=>t&&t!=='(continued)'));lb.tlo.push(...(r.tlo||[]));if(r.remark)lb.remark.push(r.remark);continue}
+    blocks.push(r.special?{special:r.special,from:r,to:r}:{topic:String(r.topic).replace(/ \(continued\)$/,''),from:r,to:r,subs:String(r.sub).split(';').map(t=>t.trim()).filter(t=>t&&t!=='(continued)'),tlo:[...(r.tlo||[])],remark:r.remark?[r.remark]:[]});}
+  const span=b=>{const n=sow.rows.indexOf(b.to)-sow.rows.indexOf(b.from)+1,wk=b.from.week?(b.from.week===b.to.week?`(Week ${b.from.week})`:`(Week ${b.from.week}–${b.to.week})`):'';return [`${n} week${n>1?'s':''}`,`${shortD(b.from.mula)} – ${shortD(addD(b.to.mula,4))}`,wk].filter(Boolean)};
+  const hdr=`<w:tr><w:trPr><w:tblHeader/><w:cantSplit/></w:trPr>${['No. of weeks / Duration','Course Content','Prescribed areas / Sub-topics','Supporting details (Topic Learning Outcomes)'].map((h,i)=>cell(par(h,{b:1,c:1}),W[i],{fill:'D9E2F3'})).join('')}</w:tr>`;
+  const body=blocks.map(b=>b.special?`<w:tr><w:trPr><w:cantSplit/></w:trPr>${cell(multi(span(b)),W[0],{fill:'F2F2F2'})}${cell(par(b.special.toUpperCase(),{b:1,c:1}),W[1]+W[2]+W[3],{span:3,fill:'F2F2F2'})}</w:tr>`:
+    `<w:tr><w:trPr><w:cantSplit/></w:trPr>${cell(multi(span(b))+b.remark.map(m=>par(m,{sz:15,i:1})).join(''),W[0])}${cell(par(b.topic,{b:1}),W[1])}${cell(multi([...new Set(b.subs)]),W[2])}${cell(multi(b.tlo.map((t,i)=>`${i+1}. ${t}`)),W[3])}</w:tr>`).join('');
   const brd=['top','left','bottom','right','insideH','insideV'].map(b=>`<w:${b} w:val="single" w:sz="4" w:space="0" w:color="000000"/>`).join('');
+  const dept=/DEPARTMENT/.test(sow.department)?sow.department:'DEPARTMENT OF '+sow.department;
+  const teach=sow.rows.filter(r=>r.week).length, yr=sow.termId?isoD(sow.termId).getFullYear():'';
+  const teachers=(info.teachers&&info.teachers.length?info.teachers:[sow.coordinatorName||'']).filter(Boolean);
+  const label=(k,v)=>`<w:p><w:pPr><w:spacing w:after="30"/></w:pPr>${run(k,{b:1,sz:20})}${run(v,{sz:20})}</w:p>`;
+  const sec=(h,a)=>par(h,{b:1,sz:20,after:20})+(a.length?a.map(t=>par('• '+t)).join(''):par('—'))+par('',{after:60});
   const doc=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>
-  ${par('BAHAGIAN PENDIDIKAN TINGGI MARA',{c:1,sz:20})}${par('KOLEJ MARA BANTING',{c:1,b:1,sz:24})}${par('SCHEME OF WORK',{c:1,b:1,sz:28,after:160})}
-  ${par(`Course/Subject: ${sow.subject}    Programme: ${sow.programme}`,{b:1,sz:20})}${par(`Department: ${sow.department}    Unit: ${sow.unit}`,{sz:20})}${par(`Year ${sow.year} · Semester ${sow.semester}${sow.batch?' · Batch '+sow.batch:''} · Term ${sow.termLabel}`,{sz:20})}
-  ${par('Course Learning Outcomes:',{b:1,sz:20,after:20})}${((subj||{}).clo||[]).map((c,i)=>par(`${i+1}. ${c}`)).join('')}${par('',{after:80})}
+  ${par(dept,{c:1,b:1,sz:22})}${par('MARA COLLEGE BANTING',{c:1,b:1,sz:22})}${par('SCHEME OF WORK',{c:1,b:1,sz:26})}${par(`SEMESTER ${sow.semester}, ${yr}`,{c:1,b:1,sz:22,after:160})}
+  ${label('SUBJECT: ',sow.subject)}${label('PROGRAMME: ',`${sow.programme} · Year ${sow.year}${sow.batch?' · Batch '+sow.batch:''}`)}${label(teachers.length>1?'TEACHERS: ':'TEACHER: ',teachers.join(', '))}${info.room?label('ROOM: ',info.room):''}${par('',{after:100})}
   <w:tbl><w:tblPr><w:tblW w:w="${W.reduce((a,b)=>a+b)}" w:type="dxa"/><w:tblBorders>${brd}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="80" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${W.map(w=>`<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>${hdr}${body}</w:tbl>
-  ${par('',{after:200})}${par(`Prepared by: ${sow.coordinatorName||''}`,{b:1,sz:20})}${par(`Subject Coordinator, Year ${sow.year}`)}${par(`Date: ${fmtD(new Date())}`,{after:200})}${par('Checked by Head of Department:',{b:1,sz:20})}${par((subj||{}).hodName||'')}${par((subj||{}).hodPost||'')}
+  ${par('',{after:160})}
+  ${sec('Course Learning Outcomes',((subj||{}).clo||[]))}
+  ${sec('Method of Evaluation',si.evaluation||[])}
+  ${par('Teaching methodology',{b:1,sz:20,after:20})}${par(`${info.periods||''} period${+info.periods===1?'':'s'} per week (50 minutes each) x ${teach} weeks`)}${par('',{after:60})}
+  ${sec('Textbooks and references',((subj||{}).refs||[]))}
+  ${sec('Useful resources',si.resources||[])}
+  ${par('',{after:120})}${label('Prepared by: ',sow.coordinatorName||'')}${par(`Subject Coordinator, Year ${sow.year}`)}${par(`Date: ${fmtD(new Date())}`,{after:200})}${label('Checked by: ',(subj||{}).hodName||'')}${par((subj||{}).hodPost||'Head of Department')}
   <w:sectPr><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/><w:pgMar w:top="900" w:right="900" w:bottom="900" w:left="900" w:header="500" w:footer="500" w:gutter="0"/></w:sectPr></w:body></w:document>`;
   const zip=new JSZip();
   zip.file('[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
@@ -442,15 +459,24 @@ async function sowDocx(sow,subj){
 }
 
 /* ================= SOW GENERATION ================= */
-function buildRows(topics,sem,term,oldRows){
-  const queue=[];
+function buildRows(topics,sem,term,oldRows,opt={}){
+  const queue=[], reflect=opt.reflect!==false&&+sem>1, rev=Math.max(0,+(opt.rev??1));
   topics.filter(t=>t.sem===sem&&+t.weeks>0).forEach(t=>{const subs=lines(String(t.subs).replace(/;/g,'\n')),n=+t.weeks;
-    for(let i=0;i<n;i++){const a=Math.floor(i*subs.length/n),b=Math.floor((i+1)*subs.length/n);queue.push({topic:(t.no&&!/^intro$/i.test(t.no)?t.no+' ':'')+t.title,sub:subs.slice(a,Math.max(b,a+1)).join('; ')||'(continued)'})}});
+    for(let i=0;i<n;i++){const a=Math.floor(i*subs.length/n),b=Math.floor((i+1)*subs.length/n);queue.push({topic:(t.no&&!/^(intro|ia|t|p1|pw|csp|ex|hl|lit)$/i.test(t.no)&&!/^\d+$/.test(t.no)?t.no+' ':'')+t.title,sub:subs.slice(a,Math.max(b,a+1)).join('; ')||'(continued)'})}});
   const old=Object.fromEntries((oldRows||[]).filter(r=>r.week).map(r=>[r.week+'|'+r.topic,r.tlo]));
-  return term.weeks.map(w=>{if(w.special) return {special:w.special,mula:w.mula};
-    const q=queue.shift()||{topic:'Revision',sub:'Revision and practice'};
+  const nums=term.weeks.filter(w=>w.week), revFrom=Math.max(reflect?1:0,nums.length-rev);
+  let k=0;
+  const rows=term.weeks.map(w=>{if(w.special) return {special:w.special,mula:w.mula};
+    const i=k++;let q;
+    if(reflect&&i===0) q={topic:`Reflection on Semester ${sem-1} lessons & final exam questions`,sub:'Review of final exam questions; feedback and personal targets',kind:'reflect'};
+    else if(i>=revFrom) q={topic:+sem===4?'Revision for the IB examination':`Revision for the Semester ${sem} final exam`,sub:'Past-paper practice; revision of key topics',kind:'rev'};
+    else q=queue.shift()||{topic:'Revision',sub:'Revision and practice'};
     return {week:w.week,mula:w.mula,topic:q.topic,sub:q.sub,tlo:old[w.week+'|'+q.topic]||[],remark:w.remark||''}});
+  rows.left=queue.length; // topic weeks that did not fit
+  return rows;
 }
+/* teaching weeks per semester (1–4) from the calendar: January terms are even semesters, June terms odd */
+function semCaps(terms){const j=terms.find(t=>isoD(t.id).getMonth()<5),u=terms.find(t=>isoD(t.id).getMonth()>=5);return [u,j,u,j].map(t=>t?t.teach:15)}
 function sylPrompt(subject){return `I am attaching the syllabus (subject guide) for ${subject}, taught at Kolej MARA Banting over 4 semesters (2 years).
 List every topic a teacher must teach, in teaching order, as ONE Markdown table and nothing else:
 
@@ -477,6 +503,150 @@ Rules:
 - Day is Monday to Friday. Start and End use 24-hour time like 08:00 or 13:30.
 - Join periods that follow each other for the same class into one row (for example 11:50 to 13:30).
 - Class is the class code as written (for example S25AB).`}
+
+/* ================= IB SYLLABI (topic lists and IB recommended hours from each subject guide) =================
+   topic: [no, title, [subtopics], SL hours, HL hours, kind]   subtopic "*" prefix = HL only
+   kind: c = content, ia = internal assessment / exploration, pw = practical work (spread over the year), csp = collaborative sciences project, x = exam preparation, t = toolkit */
+const SYL_IB = {
+ 'DIGITAL SOCIETY':{dept:'SOCIAL SCIENCES',levels:['SL','HL'],guide:'Digital society guide (first assessment 2024)',topics:[
+  ['1.1','Introduction: What is digital society?',['A. Digital society has multiple names','B. Uneven access to digital systems','C. Milestones in the development of digital society','D. Digital systems use binary digits','E. The digital is different from the analogue','F. Digitization','G. Digitalization','Concepts 2.1–2.7 and contexts 4.1–4.7 (applied throughout the course)'],12.5,12.5,'c'],
+  ['3.1','Data',['A. Data as distinct from information, knowledge and wisdom','B. Types of data','C. Uses of data','D. Data life cycle','E. Ways to collect and organize data','F. Ways of representing data','G. Data security','H. Characteristics and uses of big data and data analytics'],12.5,12.5,'c'],
+  ['3.2','Algorithms',['A. Characteristics of an algorithm','B. Components of an algorithm','C. Ways of representing algorithms','D. Uses of algorithms','E. Algorithmic dilemmas'],7.5,7.5,'c'],
+  ['3.3','Computers',['A. Types of computers','B. Components of a computer','C. Uses and forms of computer coding','D. Evolution of computing'],7.5,7.5,'c'],
+  ['3.4','Networks and the internet',['A. Types of computing networks','B. Components of computing networks','C. Characteristics of computing networks','D. Computing network providers and access','E. The world wide web','F. Evolution of the internet and the web','G. Internet dilemmas'],15,15,'c'],
+  ['3.5','Media',['A. Types of digital media','B. Characteristics of digital media','C. Immersive digital media','D. Digital media dilemmas'],10,10,'c'],
+  ['3.6','Artificial intelligence',['A. Types of AI','B. Types and uses of machine learning','C. Uses of artificial neural networks','D. Evolution of AI','E. AI dilemmas'],20,20,'c'],
+  ['3.7','Robots and autonomous technologies',['A. Types of robots and autonomous technologies','B. Characteristics of robots and autonomous technologies','C. Evolution of robots and autonomous technologies','D. Robots and autonomous technology dilemmas'],12.5,12.5,'c'],
+  ['5','HL extension: challenges and interventions',['*5.1 Global well-being','*5.2 Governance and human rights','*5.3 Sustainable development'],0,90,'c'],
+  ['IA','Inquiry project (internal assessment)',['Inquiry focus','Inquiry process document (IPD)','Sources and primary data','Multimedia presentation video','Final submission'],30,30,'ia']]},
+ 'BUSINESS MANAGEMENT':{dept:'SOCIAL SCIENCES',levels:['SL','HL'],guide:'Business management guide (first assessment 2024)',topics:[
+  ['1','Introduction to business management',['1.1 What is a business?','1.2 Types of business entities','1.3 Business objectives','1.4 Stakeholders','1.5 Growth and evolution','1.6 Multinational companies (MNCs)'],20,20,'c'],
+  ['2','Human resource management',['2.1 Introduction to human resource management','2.2 Organizational structure','2.3 Leadership and management','2.4 Motivation and demotivation','*2.5 Organizational (corporate) culture','2.6 Communication','*2.7 Industrial/employee relations'],20,35,'c'],
+  ['3','Finance and accounts',['3.1 Introduction to finance','3.2 Sources of finance','3.3 Costs and revenues','3.4 Final accounts','3.5 Profitability and liquidity ratio analysis','*3.6 Efficiency ratio analysis','3.7 Cash flow','3.8 Investment appraisal','*3.9 Budgets'],30,45,'c'],
+  ['4','Marketing',['4.1 Introduction to marketing','4.2 Marketing planning','*4.3 Sales forecasting','4.4 Market research','4.5 The seven Ps of the marketing mix','*4.6 International marketing'],30,35,'c'],
+  ['5','Operations management',['5.1 Introduction to operations management','5.2 Operations methods','*5.3 Lean production and quality management','5.4 Location','5.5 Break-even analysis','*5.6 Production planning','*5.7 Crisis management and contingency planning','*5.8 Research and development','*5.9 Management information systems'],15,45,'c'],
+  ['T','Business management toolkit',['SWOT, Ansoff, STEEPLE, decision trees','Force field analysis, critical path analysis','Descriptive statistics, Gantt charts'],10,35,'t'],
+  ['P1','Paper 1 pre-released statement research',['Research on the pre-released statement'],5,5,'x'],
+  ['IA','Internal assessment: business research project',['Choosing a concept and a real business issue','Supporting documents','Analysis and evaluation','Writing up'],20,20,'ia']]},
+ 'ECONOMICS':{dept:'SOCIAL SCIENCES',levels:['SL','HL'],guide:'Economics guide (first assessment 2024)',topics:[
+  ['1','Introduction to economics',['1.1 What is economics?','1.2 How do economists approach the world?'],10,10,'c'],
+  ['2','Microeconomics',['2.1 Demand','2.2 Supply','2.3 Competitive market equilibrium','*2.4 Critique of the maximizing behaviour of consumers and producers','2.5 Elasticity of demand','2.6 Elasticity of supply','2.7 Role of government in microeconomics','2.8 Market failure: externalities and common pool resources','2.9 Market failure: public goods','*2.10 Market failure: asymmetric information','*2.11 Market failure: market power','*2.12 The market’s inability to achieve equity'],35,70,'c'],
+  ['3','Macroeconomics',['3.1 Measuring economic activity','3.2 Aggregate demand and aggregate supply','3.3 Macroeconomic objectives','3.4 Economics of inequality and poverty','3.5 Demand management: monetary policy','3.6 Demand management: fiscal policy','3.7 Supply-side policies'],40,75,'c'],
+  ['4','The global economy',['4.1 Benefits of international trade','4.2 Types of trade protection','4.3 Arguments for and against trade control','4.4 Economic integration','4.5 Exchange rates','4.6 Balance of payments','4.7 Sustainable development','4.8 Measuring development','4.9 Barriers to economic growth and development','4.10 Economic growth and development strategies'],45,65,'c'],
+  ['IA','Internal assessment: portfolio of three commentaries',['Choosing articles and key concepts','Commentary 1','Commentary 2','Commentary 3'],20,20,'ia']]},
+ 'BIOLOGY':{dept:'SCIENCE',levels:['SL','HL'],guide:'Biology guide (same topics for last assessment 2027 and first assessment 2028)',topics:[
+  ['A','Unity and diversity',['A1.1 Water','A1.2 Nucleic acids','*A2.1 Origins of cells','A2.2 Cell structure','*A2.3 Viruses','A3.1 Diversity of organisms','*A3.2 Classification and cladistics','A4.1 Evolution and speciation','A4.2 Conservation of biodiversity'],19,33,'c'],
+  ['B','Form and function',['B1.1 Carbohydrates and lipids','B1.2 Proteins','B2.1 Membranes and membrane transport','B2.2 Organelles and compartmentalization','B2.3 Cell specialization','B3.1 Gas exchange','B3.2 Transport','*B3.3 Muscle and motility','B4.1 Adaptation to environment','B4.2 Ecological niches'],26,39,'c'],
+  ['C','Interaction and interdependence',['C1.1 Enzymes and metabolism','C1.2 Cell respiration','C1.3 Photosynthesis','*C2.1 Chemical signalling','C2.2 Neural signalling','C3.1 Integration of body systems','C3.2 Defence against disease','C4.1 Populations and communities','C4.2 Transfers of energy and matter'],31,48,'c'],
+  ['D','Continuity and change',['D1.1 DNA replication','D1.2 Protein synthesis','D1.3 Mutation and gene editing','D2.1 Cell and nuclear division','*D2.2 Gene expression','D2.3 Water potential','D3.1 Reproduction','D3.2 Inheritance','D3.3 Homeostasis','D4.1 Natural selection','D4.2 Stability and change','D4.3 Climate change'],34,60,'c'],
+  ['PW','Practical work',['Practical skills and experiments'],20,40,'pw'],
+  ['CSP','Collaborative sciences project',['Interdisciplinary project'],10,10,'csp'],
+  ['IA','Scientific investigation (internal assessment)',['Research design','Data analysis','Conclusion and evaluation'],10,10,'ia']]},
+ 'CHEMISTRY':{dept:'SCIENCE',levels:['SL','HL'],guide:'Chemistry guide (first assessment 2025)',topics:[
+  ['S1','Structure 1. Models of the particulate nature of matter',['S1.1 Introduction to the particulate nature of matter','S1.2 The nuclear atom','S1.3 Electron configurations','S1.4 Counting particles by mass: the mole','S1.5 Ideal gases'],17,21,'c'],
+  ['S2','Structure 2. Models of bonding and structure',['S2.1 The ionic model','S2.2 The covalent model','S2.3 The metallic model','S2.4 From models to materials'],20,30,'c'],
+  ['S3','Structure 3. Classification of matter',['S3.1 The periodic table: classification of elements','S3.2 Functional groups: classification of organic compounds'],16,31,'c'],
+  ['R1','Reactivity 1. What drives chemical reactions?',['R1.1 Measuring enthalpy changes','R1.2 Energy cycles in reactions','R1.3 Energy from fuels','*R1.4 Entropy and spontaneity'],12,22,'c'],
+  ['R2','Reactivity 2. How much, how fast and how far?',['R2.1 How much? The amount of chemical change','R2.2 How fast? The rate of chemical change','R2.3 How far? The extent of chemical change'],21,31,'c'],
+  ['R3','Reactivity 3. What are the mechanisms of chemical change?',['R3.1 Proton transfer reactions','R3.2 Electron transfer reactions','R3.3 Electron sharing reactions','R3.4 Electron-pair sharing reactions'],24,45,'c'],
+  ['PW','Practical work',['Practical skills and experiments'],20,40,'pw'],
+  ['CSP','Collaborative sciences project',['Interdisciplinary project'],10,10,'csp'],
+  ['IA','Scientific investigation (internal assessment)',['Research design','Data analysis','Conclusion and evaluation'],10,10,'ia']]},
+ 'PHYSICS':{dept:'SCIENCE',levels:['SL','HL'],guide:'Physics guide (same topics for last assessment 2027 and first assessment 2028)',topics:[
+  ['A','Space, time and motion',['A.1 Kinematics','A.2 Forces and momentum','A.3 Work, energy and power','*A.4 Rigid body mechanics','*A.5 Galilean and special relativity'],27,42,'c'],
+  ['B','The particulate nature of matter',['B.1 Thermal energy transfers','B.2 Greenhouse effect','B.3 Gas laws','*B.4 Thermodynamics','B.5 Current and circuits'],24,32,'c'],
+  ['C','Wave behaviour',['C.1 Simple harmonic motion','C.2 Wave model','C.3 Wave phenomena','C.4 Standing waves and resonance','C.5 Doppler effect'],17,29,'c'],
+  ['D','Fields',['D.1 Gravitational fields','D.2 Electric and magnetic fields','D.3 Motion in electromagnetic fields','*D.4 Induction'],19,38,'c'],
+  ['E','Nuclear and quantum physics',['E.1 Structure of the atom','*E.2 Quantum physics','E.3 Radioactive decay','E.4 Fission','E.5 Fusion and stars'],23,39,'c'],
+  ['PW','Practical work',['Practical skills and experiments'],20,40,'pw'],
+  ['CSP','Collaborative sciences project',['Interdisciplinary project'],10,10,'csp'],
+  ['IA','Scientific investigation (internal assessment)',['Research design','Data analysis','Conclusion and evaluation'],10,10,'ia']]},
+ 'ENVIRONMENTAL SYSTEMS AND SOCIETIES':{dept:'SCIENCE',levels:['SL','HL'],guide:'Environmental systems and societies guide (first assessment 2026)',topics:[
+  ['1','Foundation',['1.1 Perspectives','1.2 Systems','1.3 Sustainability'],16,16,'c'],
+  ['2','Ecology',['2.1 Individuals, populations, communities and ecosystems','2.2 Energy and biomass in ecosystems','2.3 Biogeochemical cycles','2.4 Climate and biomes','2.5 Zonation, succession and change in ecosystems'],22,35,'c'],
+  ['3','Biodiversity and conservation',['3.1 Biodiversity and evolution','3.2 Human impact on biodiversity','3.3 Conservation and regeneration'],13,26,'c'],
+  ['4','Water',['4.1 Water systems','4.2 Water access, use and security','4.3 Aquatic food production systems','4.4 Water pollution'],12,25,'c'],
+  ['5','Land',['5.1 Soil','5.2 Agriculture and food'],8,15,'c'],
+  ['6','Atmosphere and climate change',['6.1 Introduction to the atmosphere','6.2 Climate change: causes and impacts','6.3 Climate change: mitigation and adaptation','6.4 Stratospheric ozone'],10,23,'c'],
+  ['7','Natural resources',['7.1 Natural resources: uses and management','7.2 Energy sources: uses and management','7.3 Solid waste'],10,18,'c'],
+  ['8','Human populations and urban systems',['8.1 Human populations','8.2 Urban systems and urban planning','8.3 Urban air pollution'],9,15,'c'],
+  ['HL','HL lenses',['*HL.a Environmental law','*HL.b Environmental economics','*HL.c Environmental ethics'],0,17,'c'],
+  ['PW','Practical work',['Fieldwork and practical skills'],30,30,'pw'],
+  ['CSP','Collaborative sciences project',['Interdisciplinary project'],10,10,'csp'],
+  ['IA','Individual investigation (internal assessment)',['Research question','Data collection and analysis','Evaluation'],10,10,'ia']]},
+ 'MATHEMATICS: ANALYSIS AND APPROACHES':{dept:'MATHEMATICS',levels:['SL','HL'],guide:'Mathematics: analysis and approaches guide (first assessment 2021)',topics:[
+  ['1','Number and algebra',['SL 1.1 Scientific notation','SL 1.2 Arithmetic sequences and series','SL 1.3 Geometric sequences and series','SL 1.4 Financial applications','SL 1.5 Laws of exponents; introduction to logarithms','SL 1.6 Simple deductive proof','SL 1.7 Laws of exponents and logarithms','SL 1.8 Sum of infinite geometric sequences','SL 1.9 The binomial theorem','*AHL 1.10 Counting principles; extension of the binomial theorem','*AHL 1.11 Partial fractions','*AHL 1.12 Complex numbers','*AHL 1.13 Polar and Euler forms','*AHL 1.14 Complex conjugate roots; De Moivre’s theorem','*AHL 1.15 Proof by induction, contradiction and counterexample','*AHL 1.16 Systems of linear equations'],19,39,'c'],
+  ['2','Functions',['SL 2.1 Equations of a straight line','SL 2.2 Concept of a function','SL 2.3 Graph of a function','SL 2.4 Key features of graphs','SL 2.5 Composite and inverse functions','SL 2.6 Quadratic functions','SL 2.7 Quadratic equations and inequalities','SL 2.8 Reciprocal and rational functions','SL 2.9 Exponential and logarithmic functions','SL 2.10 Solving equations','SL 2.11 Transformations of graphs','*AHL 2.12 Polynomial functions','*AHL 2.13 Rational functions','*AHL 2.14 Odd and even functions; inverses','*AHL 2.15 Solutions of inequalities','*AHL 2.16 Graphs of modulus and reciprocal functions'],21,32,'c'],
+  ['3','Geometry and trigonometry',['SL 3.1 Distance, midpoint, volume and surface area','SL 3.2 Right and non-right angled trigonometry','SL 3.3 Applications of trigonometry','SL 3.4 Radian measure; arcs and sectors','SL 3.5 The unit circle','SL 3.6 Pythagorean identity; double angle identities','SL 3.7 Circular functions','SL 3.8 Solving trigonometric equations','*AHL 3.9 Reciprocal and inverse trigonometric functions','*AHL 3.10 Compound angle identities','*AHL 3.11 Symmetry properties of trigonometric graphs','*AHL 3.12 Vectors','*AHL 3.13 Scalar product','*AHL 3.14 Vector equation of a line','*AHL 3.15 Relationships between lines','*AHL 3.16 Vector product','*AHL 3.17 Vector equations of a plane','*AHL 3.18 Intersections of lines and planes'],25,51,'c'],
+  ['4','Statistics and probability',['SL 4.1 Population, sampling and data','SL 4.2 Presentation of data','SL 4.3 Measures of central tendency and dispersion','SL 4.4 Linear correlation and regression','SL 4.5 Probability concepts','SL 4.6 Venn and tree diagrams; combined events','SL 4.7 Discrete random variables','SL 4.8 Binomial distribution','SL 4.9 The normal distribution','SL 4.10 Regression line of x on y','SL 4.11 Conditional probability; independent events','SL 4.12 Standardization of normal variables','*AHL 4.13 Bayes’ theorem','*AHL 4.14 Variance of random variables; continuous random variables'],27,33,'c'],
+  ['5','Calculus',['SL 5.1 Introduction to limits and derivatives','SL 5.2 Increasing and decreasing functions','SL 5.3 Differentiating polynomials','SL 5.4 Tangents and normals','SL 5.5 Introduction to integration','SL 5.6 Derivatives and the chain, product and quotient rules','SL 5.7 The second derivative','SL 5.8 Maximum, minimum and inflexion points; optimization','SL 5.9 Kinematics','SL 5.10 Indefinite integrals','SL 5.11 Definite integrals and areas','*AHL 5.12 Continuity, differentiability and first principles','*AHL 5.13 Limits and L’Hôpital’s rule','*AHL 5.14 Implicit differentiation; related rates','*AHL 5.15 Further derivatives and integrals','*AHL 5.16 Integration by substitution and by parts','*AHL 5.17 Areas and volumes of revolution','*AHL 5.18 First order differential equations','*AHL 5.19 Maclaurin series'],28,55,'c'],
+  ['IA','The toolkit and the mathematical exploration',['Investigative, problem-solving and modelling skills','Choosing a topic','Writing the exploration'],30,30,'ia']]},
+ 'MATHEMATICS: APPLICATIONS AND INTERPRETATION':{dept:'MATHEMATICS',levels:['SL','HL'],guide:'Mathematics: applications and interpretation guide (first assessment 2021)',topics:[
+  ['1','Number and algebra',['SL 1.1 Scientific notation','SL 1.2 Arithmetic sequences and series','SL 1.3 Geometric sequences and series','SL 1.4 Financial applications','SL 1.5 Laws of exponents; introduction to logarithms','SL 1.6 Approximation and errors','SL 1.7 Amortization and annuities','SL 1.8 Solving equations with technology','*AHL 1.9 Laws of logarithms','*AHL 1.10 Simplifying expressions with rational exponents','*AHL 1.11 Sum of infinite geometric sequences','*AHL 1.12 Complex numbers','*AHL 1.13 Polar and exponential forms','*AHL 1.14 Matrices','*AHL 1.15 Eigenvalues and eigenvectors'],16,29,'c'],
+  ['2','Functions',['SL 2.1 Equations of a straight line','SL 2.2 Concept of a function','SL 2.3 Graph of a function','SL 2.4 Key features of graphs','SL 2.5 Modelling with functions','SL 2.6 Modelling skills','*AHL 2.7 Composite and inverse functions in context','*AHL 2.8 Transformations of graphs','*AHL 2.9 Further models','*AHL 2.10 Logarithmic scales and linearizing data'],31,42,'c'],
+  ['3','Geometry and trigonometry',['SL 3.1 Distance, midpoint, volume and surface area','SL 3.2 Right and non-right angled trigonometry','SL 3.3 Applications of trigonometry','SL 3.4 Arcs and sectors','SL 3.5 Perpendicular bisectors','SL 3.6 Voronoi diagrams','*AHL 3.7 Radian measure','*AHL 3.8 Unit circle and trigonometric equations','*AHL 3.9 Geometric transformations with matrices','*AHL 3.10 Vectors','*AHL 3.11 Vector equation of a line','*AHL 3.12 Vector applications to kinematics','*AHL 3.13 Scalar and vector products','*AHL 3.14 Graph theory','*AHL 3.15 Adjacency matrices','*AHL 3.16 Tree and cycle algorithms'],18,46,'c'],
+  ['4','Statistics and probability',['SL 4.1 Population, sampling and data','SL 4.2 Presentation of data','SL 4.3 Measures of central tendency and dispersion','SL 4.4 Linear correlation and regression','SL 4.5 Probability concepts','SL 4.6 Venn and tree diagrams; combined events','SL 4.7 Discrete random variables','SL 4.8 Binomial distribution','SL 4.9 The normal distribution','SL 4.10 Spearman’s rank correlation','SL 4.11 Hypothesis testing (chi-squared, t-test)','*AHL 4.12 Data collection and reliability','*AHL 4.13 Non-linear regression','*AHL 4.14 Linear transformations of random variables','*AHL 4.15 Combinations of normal variables; central limit theorem','*AHL 4.16 Confidence intervals','*AHL 4.17 Poisson distribution','*AHL 4.18 Critical values and errors','*AHL 4.19 Transition matrices and Markov chains'],36,52,'c'],
+  ['5','Calculus',['SL 5.1 Introduction to limits and derivatives','SL 5.2 Increasing and decreasing functions','SL 5.3 Differentiating polynomials','SL 5.4 Tangents and normals','SL 5.5 Introduction to integration','SL 5.6 Stationary points','SL 5.7 Optimization in context','SL 5.8 Trapezoidal rule','*AHL 5.9 Further derivatives','*AHL 5.10 The second derivative','*AHL 5.11 Further integration','*AHL 5.12 Areas and volumes','*AHL 5.13 Kinematics','*AHL 5.14 Differential equations from context','*AHL 5.15 Slope fields','*AHL 5.16 Euler’s method','*AHL 5.17 Phase portraits','*AHL 5.18 Second order differential equations'],19,41,'c'],
+  ['IA','The toolkit and the mathematical exploration',['Investigative, problem-solving and modelling skills','Choosing a topic','Writing the exploration'],30,30,'ia']]},
+ 'ENGLISH B':{dept:'LANGUAGE DEPARTMENT',levels:['SL','HL'],guide:'Language B guide (first assessment 2020)',topics:[
+  ['T1','Identities',['Lifestyles','Health and well-being','Beliefs and values','Subcultures','Language and identity'],24,36,'c'],
+  ['T2','Experiences',['Leisure activities','Holidays and travel','Life stories','Rites of passage','Customs and traditions','Migration'],24,36,'c'],
+  ['T3','Human ingenuity',['Entertainment','Artistic expressions','Communication and media','Technology','Scientific innovation'],24,36,'c'],
+  ['T4','Social organization',['Social relationships','Community','Social engagement','Education','The working world','Law and order'],24,36,'c'],
+  ['T5','Sharing the planet',['The environment','Human rights','Peace and conflict','Equality','Globalization','Ethics','Urban and rural environment'],24,36,'c'],
+  ['LIT','Literary works (HL)',['*Literary work 1','*Literary work 2'],0,30,'c'],
+  ['IA','Individual oral (internal assessment)',['Visual stimulus practice (SL)','Literary extract practice (HL)','Mock individual oral'],15,15,'ia'],
+  ['EX','Paper 1 and Paper 2 preparation',['Text types for writing','Listening and reading practice'],15,15,'x']]},
+ 'MALAY A: LITERATURE':{dept:'LANGUAGE DEPARTMENT',levels:['SL','HL'],guide:'Language A: literature guide (first assessment 2026)',topics:[
+  ['AE1','Readers, writers and texts',['Works studied (add titles)','Learner portfolio','Personal and critical responses'],50,80,'c'],
+  ['AE2','Time and space',['Works studied (add titles)','Learner portfolio','Historical and cultural contexts'],50,80,'c'],
+  ['AE3','Intertextuality: connecting texts',['Works studied (add titles)','Learner portfolio','Comparing literary forms and traditions'],50,80,'c'],
+  ['IA','Individual oral (internal assessment)',['Global issue','Choosing extracts','Mock individual oral'],0,0,'ia']]}
+};
+const IB_SUBJECTS = Object.keys(SYL_IB);
+const PERIODS = {SL:3, HL:5};
+/* topics for one subject and level, with hours and suggested weeks (50-minute periods) */
+function ibTopics(key, level, periods){
+  const s=SYL_IB[key]; if(!s) return [];
+  return s.topics.map(([no,title,subs,sl,hl,kind])=>{
+    const hrs=level==='HL'?hl:sl, keep=subs.filter(x=>level==='HL'||!x.startsWith('*')).map(x=>x.replace(/^\*/,'')+(x.startsWith('*')&&level==='HL'?' (HL only)':''));
+    return {no,title,subs:keep.join('; '),hrs,kind,weeks:weeksFor(hrs,periods),sem:''};
+  }).filter(t=>t.hrs>0);
+}
+/* weeks a topic needs: IB hours in 50-minute periods */
+const weeksFor=(hrs,periods)=>hrs?Math.max(1,Math.round(hrs*60/((+periods||3)*50))):0;
+/* spread topics over semesters 1–4 using the teaching weeks in each semester.
+   Content goes into Semesters 1..last (default 3); internal assessment starts in Semester 2 and finishes in Semester 4. */
+function suggestAllocation(topics, caps, opt={}){
+  const last=+opt.last||3, rev=+(opt.rev??1), periods=+opt.periods||3;
+  // merge parts made by an earlier suggestion back into whole topics
+  const merged=[];
+  for(const t of topics){const title=String(t.title).replace(/ \(continued\)$/,''), key=(t.no||'')+'|'+title, m=merged.find(x=>x.key===key);
+    if(m){m.weeks+=+t.weeks||0;continue}
+    merged.push({...t,title,key,weeks:+t.weeks||0});}
+  merged.forEach(t=>{if(t.hrs) t.weeks=weeksFor(t.hrs,periods)});
+  const free=caps.map((c,i)=>Math.max(1,c-(i>0&&opt.reflect!==false?1:0)-rev));
+  const special=k=>['ia','pw','csp'].includes(k);
+  const content=merged.filter(t=>!special(t.kind));
+  const out=[], push=(t,sem,w)=>{const part=out.some(o=>o.key===t.key);out.push({...t,sem:String(sem),weeks:w,title:part?t.title+' (continued)':t.title})};
+  // fixed pieces first, so content knows how much room is left in each semester
+  const used=[0,0,0,0], plan=[], add=(t,sem,n)=>{if(n>0){plan.push([t,sem,n]);used[sem-1]+=n}};
+  for(const t of merged){const w=t.weeks||1;
+    if(t.kind==='ia'){const a=Math.max(1,Math.round(w*.1)),b=Math.round(w*.15);add(t,2,a);add(t,3,b);add(t,4,w-a-b)}
+    else if(t.kind==='pw'){const n=Math.max(1,last);for(let i=0;i<n;i++)add(t,i+1,Math.floor((i+1)*w/n)-Math.floor(i*w/n))}
+    else if(t.kind==='csp') add(t,Math.min(3,last),w);}
+  // content: finish by the chosen semester (up to 2 extra weeks there); spill into later semesters only when it does not fit
+  const need=content.reduce((a,t)=>a+(t.weeks||1),0), room=free.slice(0,last).reduce((a,c,i)=>a+c-used[i],0), strict=need<=room+2;
+  let s=0, left=free[0]-used[0];
+  for(const t of content){let w=t.weeks||1;
+    while(w>0){const end=strict?last-1:3;
+      if(left<=0&&s<end){s++;left=free[s]-used[s];continue}
+      const take=s<end?Math.min(w,left):w; push(t,s+1,take); w-=take; left-=take;}}
+  // put IA rows after the content of each semester
+  for(const [t,sem,n] of plan) push(t,sem,n);
+  const order=x=>+x.sem;
+  return out.map((x,i)=>({x,i})).sort((a,b)=>order(a.x)-order(b.x)||a.i-b.i).map(({x})=>{const {key,...r}=x;return r});
+}
 
 /* aSc teacher timetable parser: pages = [{items:[{str,x,y,w,h}]}] */
 function ascParse(pages){
@@ -566,17 +736,17 @@ const BM_SYL=[
 
 const Mock = {
   db(){
-    let d=LS.get('db',null); if(d&&d.v===4) return d;
-    d={v:4,
+    let d=LS.get('db',null); if(d&&d.v===5) return d;
+    d={v:5,
       Staff:[{staffNo:'100234',name:'SURYANI BINTI SULONG',post:'DS Teacher',department:'SOCIAL SCIENCES',unit:'DIGITAL SOCIETY',role:'admin',pin:''},
-             {staffNo:'100611',name:'AHMAD FARID BIN ISMAIL',post:'Business Management Lecturer',department:'MANAGEMENT DEPARTMENT',unit:'BUSINESS MANAGEMENT',role:'user',pin:''},
+             {staffNo:'100611',name:'AHMAD FARID BIN ISMAIL',post:'Business Management Lecturer',department:'SOCIAL SCIENCES',unit:'BUSINESS MANAGEMENT',role:'user',pin:''},
              {staffNo:'100642',name:'SITI HAJAR BINTI OMAR',post:'Economics Lecturer',department:'SOCIAL SCIENCES',unit:'ECONOMICS',role:'user',pin:''}],
       Subjects:[
         {subject:'DIGITAL SOCIETY SL',programme:'IB',department:'SOCIAL SCIENCES',unit:'DIGITAL SOCIETY',
          clo:['Demonstrate an understanding of the impacts and implications of digital systems on society and apply interdisciplinary perspectives to analyse these effects.','Demonstrate attributes of the IB learner profile, including critical thinking, communication, and collaboration skills, and develop a sense of confidence and self-determination to participate in digital society.','Integrate concepts, content, and contexts through inquiry-based learning, using their passions, interests, and experiences as a foundation.'],
          refs:['Digital Society for the IB Diploma, Eli Bomfim, Tammy Earle, Michael Fitzpatrick, Carol Hancox, Jonathon Levin, Barbara Stefanics, HODDER Education, 2022','Digital society guide (First assessment 2024)'],
-         hodName:'ENCIK MUHAMAD ZAHIRUDIN BIN MOHTAR',hodPost:'Head of Social Science Department'},
-        {subject:'BUSINESS MANAGEMENT HL AND SL',programme:'IB',department:'MANAGEMENT DEPARTMENT',unit:'BUSINESS MANAGEMENT',clo:['Develop an understanding of business management theories and apply them to real-world business situations.','Analyse and evaluate business decisions using a range of tools and techniques.'],refs:['Business Management guide (First assessment 2024)'],hodName:'',hodPost:'Head of Management Department'},
+         hodName:'ENCIK MUHAMAD ZAHIRUDIN BIN MOHTAR',hodPost:'Head of Social Science Department',info:{evaluation:['Internal assessment (inquiry project) 30%','IB examination 70%: Paper 1 40%, Paper 2 30%'],resources:['ManageBac','Digital Society past papers and markschemes']}},
+        {subject:'BUSINESS MANAGEMENT HL AND SL',programme:'IB',department:'SOCIAL SCIENCES',unit:'BUSINESS MANAGEMENT',clo:['Develop an understanding of business management theories and apply them to real-world business situations.','Analyse and evaluate business decisions using a range of tools and techniques.'],refs:['Business Management guide (First assessment 2024)'],hodName:'',hodPost:'Head of Social Sciences Department'},
         {subject:'ECONOMICS SL',programme:'IB',department:'SOCIAL SCIENCES',unit:'ECONOMICS',clo:[],refs:[],hodName:'ENCIK MUHAMAD ZAHIRUDIN BIN MOHTAR',hodPost:'Head of Social Science Department'},
         {subject:'CSC 1314 COMPUTER PROGRAMMING',programme:'FET',department:'SCIENCE',unit:'FET COMPUTING',clo:[],refs:[],hodName:'',hodPost:'Head of Science Department'}],
       Syllabus:[{subject:'DIGITAL SOCIETY SL',topics:DS_SYL},{subject:'BUSINESS MANAGEMENT HL AND SL',topics:BM_SYL}],
@@ -584,7 +754,7 @@ const Mock = {
       Timetables:[{staffNo:'100234',classes:[{cls:'S25AB',size:11,year:2},{cls:'S25F',size:4,year:2}],slots:[{day:1,s:'11:00',e:'11:50',cls:'S25AB'},{day:4,s:'11:50',e:'13:30',cls:'S25AB'},{day:2,s:'11:50',e:'13:30',cls:'S25F'},{day:4,s:'08:50',e:'09:40',cls:'S25F'}]}]};
     const T=terms(CAL_DEMO), jan=T[0];
     const mk=(subj,syl,year,sem,batch,by,name,id)=>{const s=d.Subjects.find(x=>x.subject===subj);const rows=buildRows(syl,sem,jan,[]);
-      return {id,subject:subj,programme:s.programme,department:s.department,unit:s.unit,year:String(year),semester:sem,batch,termId:jan.id,termLabel:jan.label,rows,coordinatorNo:by,coordinatorName:name,status:'Published',publishedAt:'2026-12-20 10:15',updatedAt:'2026-12-20 10:15'}};
+      return {id,subject:subj,programme:s.programme,department:s.department,unit:s.unit,year:String(year),semester:sem,batch,termId:jan.id,termLabel:jan.label,rows,coordinatorNo:by,coordinatorName:name,info:{level:/HL AND SL/.test(subj)?'HL':'SL',periods:/HL AND SL/.test(subj)?5:3,teachers:[name],room:''},status:'Published',publishedAt:'2026-12-20 10:15',updatedAt:'2026-12-20 10:15'}};
     const ds4=mk('DIGITAL SOCIETY SL',DS_SYL,2,'4','2025–2027','100234','SURYANI BINTI SULONG','sow-ds-y2');
     const tl={'Paper 1 and Paper 2 preparation':['Analyse unseen sources using the Paper 1 command terms','Construct a structured extended response linking concepts, content and contexts','Evaluate their own answers against the markbands']};
     ds4.rows.forEach(r=>{if(r.week&&tl[r.topic]) r.tlo=tl[r.topic]});
@@ -729,46 +899,68 @@ async function vSowView(){
 }
 
 /* ================= SCHEME OF WORK GENERATOR ================= */
-function newW(){const s=S.subjects.find(x=>x.unit===S.me.unit)||{};return {id:'',programme:s.programme||'IB',department:s.department||S.me.department||DEPTS[0],unit:s.unit||S.me.unit||'',subject:s.subject||'',clo:s.clo||[],refs:s.refs||[],hodName:s.hodName||'',hodPost:s.hodPost||'',topics:null,year:1,termId:'',semester:'',batch:'',rows:[]}}
+const infoOf=o=>(o&&o.info&&!Array.isArray(o.info))?o.info:{};
+const ibKey=subject=>IB_SUBJECTS.find(k=>String(subject).toUpperCase().startsWith(k))||'';
+const levelOf=subject=>/\bHL\b/.test(subject)&&!/\bSL\b/.test(subject)?'HL':'SL';
+function subjFields(s){const i=infoOf(s);return {clo:s.clo||[],refs:s.refs||[],hodName:s.hodName||'',hodPost:s.hodPost||'',evaluation:i.evaluation||[],resources:i.resources||[]}}
+function newW(){const s=S.subjects.find(x=>x.unit===S.me.unit)||{},ib=ibKey(s.subject||S.me.unit||''),level=levelOf(s.subject||'');
+  return Object.assign({id:'',programme:s.programme||'IB',department:s.department||S.me.department||DEPTS[0],unit:s.unit||S.me.unit||'',subject:s.subject||'',ib,level,periods:PERIODS[level],topics:null,year:1,termId:'',semester:'',batch:'',teachers:[S.me.name],room:'',reflect:true,rev:1,last:3,rows:[]},subjFields(s))}
 async function editSOW(id){
   const s=await api('getSOW',{id}), subj=subjOf(s.subject), syl=await api('getSyllabus',{subject:s.subject});
-  W={id:s.id,programme:s.programme,department:s.department,unit:s.unit,subject:s.subject,clo:subj.clo||[],refs:subj.refs||[],hodName:subj.hodName||'',hodPost:subj.hodPost||'',topics:syl.topics||[],year:+s.year,termId:s.termId,semester:s.semester,batch:s.batch,rows:s.rows};
+  const i=infoOf(s),level=i.level||levelOf(s.subject);
+  W=Object.assign({id:s.id,programme:s.programme,department:s.department,unit:s.unit,subject:s.subject,ib:ibKey(s.subject),level,periods:+i.periods||PERIODS[level],topics:syl.topics||[],year:+s.year,termId:s.termId,semester:s.semester,batch:s.batch,teachers:i.teachers||[s.coordinatorName],room:i.room||'',reflect:i.reflect!==false,rev:i.rev??1,last:i.last||3,rows:s.rows},subjFields(subj));
   wStep=5;go('sow');
 }
 async function vSow(){
   if(!W){W=newW();wStep=1}
-  const steps=[['1','Subject'],['2','Syllabus topics'],['3','Allocate'],['4','Calendar'],['5','Generate & publish']];
+  const steps=[['1','Subject & level'],['2','Syllabus topics'],['3','Allocate'],['4','Calendar'],['5','Generate & publish']];
   let body='';
   if(wStep===1){
     const units=[...new Set(S.subjects.filter(s=>s.department===W.department).map(s=>s.unit))];
     const subs=S.subjects.filter(s=>s.department===W.department&&(!W.unit||s.unit===W.unit)&&s.programme===W.programme);
+    const ibSel=W.programme==='IB'?`<label class="f" for="w_ib">IB subject</label><select id="w_ib"><option value="">Other subject (type the details below)</option>${IB_SUBJECTS.map(k=>`<option value="${esc(k)}" ${k===W.ib?'selected':''}>${esc(k)}</option>`).join('')}</select>
+      <div class="hint">${W.ib?'Topics and teaching hours come ready from the IB subject guide.':'For a subject not in the list, the topics come from the syllabus with help from an AI tool.'}</div>
+      <div class="grid2"><div><label class="f">Level</label><div class="chips">${['SL','HL'].map(l=>`<button class="chip ${W.level===l?'on':''}" data-lvl="${l}">${l}<small>${PERIODS[l]} periods a week</small></button>`).join('')}</div></div>
+      <div><label class="f" for="w_per">Periods per week (50 minutes each)</label><input id="w_per" type="number" min="1" max="10" value="${esc(W.periods)}"></div></div>`:'';
     body=`<div class="card"><h3>Which subject?</h3>
      <label class="f">Programme</label><div class="chips">${['IB','FET'].map(p=>`<button class="chip ${W.programme===p?'on':''}" data-prog="${p}">${p}</button>`).join('')}</div>
+     ${ibSel}
      <div class="grid2"><div><label class="f" for="w_dept">Department</label><select id="w_dept">${[...new Set(DEPTS.concat(S.subjects.map(s=>s.department)))].map(d=>`<option ${d===W.department?'selected':''}>${esc(d)}</option>`).join('')}</select></div>
       <div><label class="f" for="w_unit">Unit</label><input id="w_unit" list="unitl" value="${esc(W.unit)}" placeholder="e.g. DIGITAL SOCIETY"><datalist id="unitl">${units.map(u=>`<option value="${esc(u)}">`).join('')}</datalist></div></div>
-     <label class="f" for="w_subj">Subject</label><input id="w_subj" list="subl" value="${esc(W.subject)}" placeholder="e.g. DIGITAL SOCIETY SL"><datalist id="subl">${subs.map(s=>`<option value="${esc(s.subject)}">`).join('')}</datalist>
-     <div class="hint">Pick an existing subject to reuse its outcomes, or type a new one.</div></div>
+     <label class="f" for="w_subj">Subject name</label><input id="w_subj" list="subl" value="${esc(W.subject)}" placeholder="e.g. DIGITAL SOCIETY SL"><datalist id="subl">${subs.map(s=>`<option value="${esc(s.subject)}">`).join('')}</datalist></div>
      <div class="card" style="margin-top:14px"><h3>Course details <span class="mute sm" style="font-family:system-ui">(once per subject, shared with every lecturer)</span></h3>
-     <label class="f" for="w_clo">Course Learning Outcomes (one per line)</label><textarea id="w_clo" style="min-height:130px">${esc(W.clo.join('\n'))}</textarea>
-     <label class="f" for="w_refs">References (one per line)</label><textarea id="w_refs">${esc(W.refs.join('\n'))}</textarea>
+     <label class="f" for="w_clo">Course Learning Outcomes (one per line)</label><textarea id="w_clo" style="min-height:120px">${esc(W.clo.join('\n'))}</textarea>
+     <label class="f" for="w_eval">Method of evaluation (one per line)</label><textarea id="w_eval" placeholder="e.g. Internal assessment 30%&#10;IB exam 70%: Paper 1 40%, Paper 2 30%">${esc(W.evaluation.join('\n'))}</textarea>
+     <label class="f" for="w_refs">Textbooks and references (one per line)</label><textarea id="w_refs">${esc(W.refs.join('\n'))}</textarea>
+     <label class="f" for="w_res">Useful resources (one per line)</label><textarea id="w_res" placeholder="e.g. ManageBac, Kognity, past papers">${esc(W.resources.join('\n'))}</textarea>
      <div class="grid2"><div><label class="f" for="w_hn">Head of Department</label><input id="w_hn" value="${esc(W.hodName)}"></div><div><label class="f" for="w_hp">Post</label><input id="w_hp" value="${esc(W.hodPost)}" placeholder="Head of ... Department"></div></div></div>`;
   } else if(wStep===2){
-    body=`<div class="card"><h3>Get the topic list from the syllabus</h3>
-     <p class="sm mute" style="margin-top:0">Choose an AI tool. The prompt is copied and the tool opens: attach the syllabus PDF, paste the prompt, then paste the table it gives below.</p>
+    const ai=`<p class="sm mute" style="margin-top:0">Choose an AI tool. The prompt is copied and the tool opens: attach the syllabus PDF, paste the prompt, then paste the table it gives below.</p>
      ${aiButtons('syl')}
      <textarea id="w_paste" placeholder="Paste the topic table from the AI here…" style="min-height:90px"></textarea>
-     <button class="btn amb" id="w_read" style="width:100%;margin-top:8px">Read the topic list</button></div>
+     <button class="btn amb" id="w_read" style="width:100%;margin-top:8px">Read the topic list</button>`;
+    body=(W.ib?`<div class="card"><h3>Topics from the IB guide</h3><p class="sm mute" style="margin:0 0 10px">${esc(SYL_IB[W.ib].guide)} · ${W.level} · ${W.periods} periods a week. Weeks are worked out from the IB teaching hours in 50-minute periods. Check the list and edit anything your unit does differently.</p>
+      <button class="btn sm" id="w_reload">Reload from the IB guide</button>
+      <details style="margin-top:12px"><summary class="sm" style="cursor:pointer">Use an AI tool instead</summary><div style="margin-top:10px">${ai}</div></details></div>`
+     :`<div class="card"><h3>Get the topic list from the syllabus</h3>${ai}</div>`)+`
      <div class="sechead" style="margin-top:18px"><h2 style="font-size:22px">${W.topics.length} topics</h2><button class="btn sm" id="w_add">+ Add topic</button></div>
-     ${W.topics.length?`<div class="scroll"><table class="stack"><thead><tr><th>No</th><th>Topic</th><th>Sub-topics (separate with ;)</th><th></th></tr></thead><tbody>
-     ${W.topics.map((t,i)=>`<tr><td><input value="${esc(t.no)}" data-t="${i}|no" style="width:76px"></td><td><input value="${esc(t.title)}" data-t="${i}|title"></td><td><textarea data-t="${i}|subs" style="min-height:58px">${esc(t.subs)}</textarea></td><td><button class="btn sm ghost" data-del="${i}" aria-label="Remove topic">✕</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No topics yet. Use the AI tool above, or add topics by hand.</div>'}`;
+     ${W.topics.length?`<div class="scroll"><table class="stack"><thead><tr><th>No</th><th>Topic</th><th>Sub-topics (separate with ;)</th><th>Hours</th><th></th></tr></thead><tbody>
+     ${W.topics.map((t,i)=>`<tr><td><input value="${esc(t.no)}" data-t="${i}|no" style="width:76px"></td><td><input value="${esc(t.title)}" data-t="${i}|title"></td><td><textarea data-t="${i}|subs" style="min-height:58px">${esc(t.subs)}</textarea></td><td><input type="number" min="0" value="${esc(t.hrs||'')}" data-t="${i}|hrs" style="width:76px" placeholder="—"></td><td><button class="btn sm ghost" data-del="${i}" aria-label="Remove topic">✕</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No topics yet. Use the AI tool above, or add topics by hand.</div>'}`;
   } else if(wStep===3){
-    const per=['1','2','3','4'].map(s=>W.topics.filter(t=>t.sem===s).reduce((a,t)=>a+(+t.weeks||0),0));
-    const term=S.terms.find(t=>t.id===W.termId), cap=term?term.teach:15;
+    await ensureCal();
+    const caps=semCaps(S.terms), fixed=i=>(i>0&&W.reflect?1:0)+(+W.rev||0);
+    const per=['1','2','3','4'].map(s=>W.topics.filter(t=>t.sem===s).reduce((a,t)=>a+(+t.weeks||0),0)+fixed(+s-1));
     body=`<div class="card"><h3>I am the Subject Coordinator for</h3><div class="chips">${[1,2].map(y=>`<button class="chip ${W.year===y?'on':''}" data-year="${y}">Year ${y}<small>Semesters ${y*2-1} and ${y*2}</small></button>`).join('')}</div>
      <p class="sm mute" style="margin-bottom:0">Allocate topics across all four semesters so both coordinators share one plan. You generate the scheme of work for your own year.</p></div>
-     <div class="semc" style="margin-top:14px">${['1','2','3','4'].map((s,i)=>`<div class="card" style="padding:14px${+s>W.year*2||+s<W.year*2-1?';opacity:.6':''}"><b>Semester ${s}</b><div class="sm mute">${per[i]} of about ${cap} teaching weeks</div><div class="bar ${per[i]>cap?'over':''}"><i style="width:${Math.min(100,per[i]/cap*100)}%"></i></div></div>`).join('')}</div>
+     <div class="card" style="margin-top:14px"><h3>Semester structure</h3>
+      <div class="grid2"><div><label class="f" for="w_last">Finish all topics by</label><select id="w_last">${[3,4].map(n=>`<option value="${n}" ${+W.last===n?'selected':''}>Semester ${n}${n===3?' (Semester 4 for IA and revision)':''}</option>`).join('')}</select></div>
+      <div><label class="f" for="w_rev">Revision weeks before each final exam</label><select id="w_rev">${[0,1,2,3].map(n=>`<option ${+W.rev===n?'selected':''}>${n}</option>`).join('')}</select></div></div>
+      <label class="sm" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="w_refl" ${W.reflect?'checked':''} style="width:auto"> Week 1 of Semesters 2–4: reflection on last semester's lessons and final exam questions</label>
+      <button class="btn amb" id="w_sugg" style="width:100%;margin-top:12px">Suggest an allocation</button>
+      <div class="hint">Uses ${W.periods} periods a week and the teaching weeks in the KMB Calendar. You can change anything afterwards.</div></div>
+     <div class="semc" style="margin-top:14px">${['1','2','3','4'].map((s,i)=>`<div class="card" style="padding:14px${+s>W.year*2||+s<W.year*2-1?';opacity:.6':''}"><b>Semester ${s}</b><div class="sm mute">${per[i]} of ${caps[i]} teaching weeks</div><div class="bar ${per[i]>caps[i]?'over':''}"><i style="width:${Math.min(100,per[i]/caps[i]*100)}%"></i></div></div>`).join('')}</div>
      <div class="scroll"><table class="stack"><thead><tr><th>Topic</th><th>Semester</th><th>Weeks</th><th>Order</th></tr></thead><tbody>
-     ${W.topics.map((t,i)=>`<tr><td><b>${esc(t.no)}</b> ${esc(t.title)}</td><td><select data-a="${i}|sem" style="width:auto">${['','1','2','3','4'].map(s=>`<option value="${s}" ${t.sem===s?'selected':''}>${s?'Semester '+s:'—'}</option>`).join('')}</select></td>
+     ${W.topics.map((t,i)=>`<tr><td><b>${esc(t.no)}</b> ${esc(t.title)}${t.hrs?`<div class="sm mute">${t.hrs} h in the IB guide</div>`:''}</td><td><select data-a="${i}|sem" style="width:auto">${['','1','2','3','4'].map(s=>`<option value="${s}" ${t.sem===s?'selected':''}>${s?'Semester '+s:'—'}</option>`).join('')}</select></td>
       <td><input type="number" min="0" max="20" value="${esc(t.weeks||0)}" data-a="${i}|weeks" style="width:84px"></td>
       <td style="white-space:nowrap"><button class="btn sm" data-mv="${i}|-1" aria-label="Move up">↑</button> <button class="btn sm" data-mv="${i}|1" aria-label="Move down">↓</button></td></tr>`).join('')}</tbody></table></div>`;
   } else if(wStep===4){
@@ -779,13 +971,15 @@ async function vSow(){
     body=`<div class="card"><h3>Teaching weeks from the KMB Calendar</h3>${DEMO?'<p class="sm" style="color:var(--terra);font-weight:600;margin-top:0">Preview: sample calendar in the same shape as the KMB Calendar. The live system reads it directly.</p>':''}
      <div class="grid2"><div><label class="f" for="w_term">Term</label><select id="w_term">${S.terms.map(t=>`<option value="${t.id}" ${t.id===W.termId?'selected':''}>${t.label} · ${t.teach} teaching weeks</option>`).join('')}</select></div>
      <div><label class="f" for="w_sem">Semester</label><select id="w_sem">${[W.year*2-1,W.year*2].map(String).map(s=>`<option ${s===W.semester?'selected':''}>${s}</option>`).join('')}</select><div class="hint">Set from the term: January terms are even semesters, June terms odd.</div></div>
-     <div><label class="f" for="w_batch">Batch</label><input id="w_batch" value="${esc(W.batch)}" placeholder="e.g. 2026–2028"></div></div></div>
+     <div><label class="f" for="w_batch">Batch</label><input id="w_batch" value="${esc(W.batch)}" placeholder="e.g. 2026–2028"></div>
+     <div><label class="f" for="w_room">Room</label><input id="w_room" value="${esc(W.room)}" placeholder="e.g. Bilik Sumber 4"></div></div>
+     <label class="f" for="w_tch">Teachers for this subject (one per line)</label><textarea id="w_tch" style="min-height:70px">${esc(W.teachers.join('\n'))}</textarea></div>
      ${term?`<div class="scroll" style="margin-top:14px"><table class="stack"><thead><tr><th>Week</th><th>Dates</th><th>Notes</th></tr></thead><tbody>${term.weeks.map(w=>`<tr class="${w.special?'special':''}"><td>${w.week?'Week '+w.week:'—'}</td><td>${wkDates(w)}</td><td>${esc(w.special||w.remark||'')}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No terms found in the calendar.</div>'}`;
   } else {
     await ensureCal();
     const term=S.terms.find(t=>t.id===W.termId);
-    if(!W.rows.length&&term) W.rows=buildRows(W.topics,W.semester,term,[]);
-    body=`<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><div><b>${esc(W.subject)}</b> · Year ${W.year} · Semester ${esc(W.semester)} · ${esc(term?term.label:'')}</div><button class="btn sm" id="w_regen">Regenerate from allocation</button></div></div>
+    if(!W.rows.length&&term){W.rows=buildRows(W.topics,W.semester,term,[],W);W.left=W.rows.left}
+    body=`<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><div><b>${esc(W.subject)}</b> · Year ${W.year} · Semester ${esc(W.semester)} · ${esc(term?term.label:'')}</div><button class="btn sm" id="w_regen">Regenerate from allocation</button></div>${W.left?`<p class="sm" style="color:var(--terra);font-weight:600;margin:8px 0 0">${W.left} week${W.left>1?'s':''} of topics did not fit into this term. Go back to Allocate and move them to another semester.</p>`:''}</div>
      <div class="card" style="margin-top:14px"><h3>Suggest Topic Learning Outcomes with AI</h3><p class="sm mute" style="margin-top:0">One prompt for every week. Paste the table the AI gives back.</p>
       ${aiButtons('tlo')}<textarea id="w_tlo" placeholder="Paste the TLO table from the AI here…" style="min-height:80px"></textarea><button class="btn amb" id="w_tloread" style="width:100%;margin-top:8px">Fill in TLOs</button></div>
      <div class="scroll" style="margin-top:14px"><table class="stack"><thead><tr><th>Week</th><th>Dates</th><th>Topic</th><th>Sub-topic</th><th>Topic Learning Outcomes</th></tr></thead><tbody>
@@ -796,13 +990,13 @@ async function vSow(){
    <div class="navrow">${wStep>1?`<button class="btn" data-step="${wStep-1}">← Back</button>`:'<span></span>'}${wStep<5?`<button class="btn pri" id="w_next">Next →</button>`:`<span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="w_word">Download Word</button><button class="btn amb" id="w_pub">${W.id?'Save changes':'Save &amp; publish'}</button></span>`}</div>`;
   bindW();
 }
-function collectW1(){W.department=$('#w_dept').value;W.unit=clean($('#w_unit').value).toUpperCase();W.subject=clean($('#w_subj').value).toUpperCase();W.clo=lines($('#w_clo').value);W.refs=lines($('#w_refs').value);W.hodName=clean($('#w_hn').value);W.hodPost=clean($('#w_hp').value)}
+function collectW1(){W.department=$('#w_dept').value;W.unit=clean($('#w_unit').value).toUpperCase();W.subject=clean($('#w_subj').value).toUpperCase();W.clo=lines($('#w_clo').value);W.refs=lines($('#w_refs').value);W.evaluation=lines($('#w_eval').value);W.resources=lines($('#w_res').value);W.hodName=clean($('#w_hn').value);W.hodPost=clean($('#w_hp').value);const p=$('#w_per');if(p)W.periods=Math.max(1,Math.min(10,+p.value||PERIODS[W.level]))}
 async function leaveStep(to){
   if(wStep===1){collectW1();if(!W.subject||!W.unit)throw new Error('Fill in the unit and subject first.');
-    S.subjects=await api('saveSubject',{subject:W.subject,programme:W.programme,department:W.department,unit:W.unit,clo:W.clo,refs:W.refs,hodName:W.hodName,hodPost:W.hodPost});
-    if(!W.topics){const syl=await api('getSyllabus',{subject:W.subject});W.topics=syl.topics||[]}}
+    S.subjects=await api('saveSubject',{subject:W.subject,programme:W.programme,department:W.department,unit:W.unit,clo:W.clo,refs:W.refs,hodName:W.hodName,hodPost:W.hodPost,info:{evaluation:W.evaluation,resources:W.resources}});
+    if(!W.topics){const syl=await api('getSyllabus',{subject:W.subject});W.topics=syl.topics||[];if(!W.topics.length&&W.ib)W.topics=ibTopics(W.ib,W.level,W.periods)}}
   if(wStep===2||wStep===3){if(to>2&&!W.topics.length)throw new Error('Add at least one topic first.');await api('saveSyllabus',{subject:W.subject,topics:W.topics})}
-  if(wStep===4){W.batch=clean($('#w_batch').value)}
+  if(wStep===4){W.batch=clean($('#w_batch').value);W.room=clean($('#w_room').value);W.teachers=lines($('#w_tch').value)}
   if(to===5&&wStep!==5) W.rows=[];
   wStep=to;render();window.scrollTo(0,0);
 }
@@ -813,19 +1007,26 @@ function bindW(){
   if(wStep===1){
     V.querySelectorAll('[data-prog]').forEach(b=>b.onclick=()=>{collectW1();W.programme=b.dataset.prog;render()});
     $('#w_dept').onchange=()=>{collectW1();render()};
-    $('#w_subj').onchange=()=>{const s=S.subjects.find(x=>x.subject===clean($('#w_subj').value).toUpperCase());if(s){Object.assign(W,{subject:s.subject,programme:s.programme,department:s.department,unit:s.unit,clo:s.clo||[],refs:s.refs||[],hodName:s.hodName||'',hodPost:s.hodPost||'',topics:null});render()}};
+    const pickIB=()=>{const k=W.ib;if(!k)return;const name=k+' '+W.level,s=S.subjects.find(x=>x.subject===name);
+      Object.assign(W,{department:SYL_IB[k].dept,unit:k,subject:name,topics:null},s?subjFields(s):{clo:[],refs:[SYL_IB[k].guide],hodName:'',hodPost:'',evaluation:[],resources:[]})};
+    const ibs=$('#w_ib');if(ibs) ibs.onchange=()=>{collectW1();W.ib=ibs.value;if(W.ib)pickIB();render()};
+    V.querySelectorAll('[data-lvl]').forEach(b=>b.onclick=()=>{collectW1();W.level=b.dataset.lvl;W.periods=PERIODS[W.level];if(W.ib)pickIB();render()});
+    $('#w_subj').onchange=()=>{const s=S.subjects.find(x=>x.subject===clean($('#w_subj').value).toUpperCase());if(s){Object.assign(W,{subject:s.subject,programme:s.programme,department:s.department,unit:s.unit,ib:ibKey(s.subject),level:levelOf(s.subject),topics:null},subjFields(s));W.periods=PERIODS[W.level];render()}};
   }
   if(wStep===2){
     bindAI(V.querySelector('[data-aigroup="syl"]'),()=>sylPrompt(W.subject));
     $('#w_read').onclick=()=>{const R=parsePasted($('#w_paste').value);if(!R)return toast('No table recognised in the pasted text.');
       const h=R[0].map(x=>x.toLowerCase()),ix=k=>h.findIndex(x=>x.includes(k)),iN=ix('no'),iT=ix('topic'),iS=ix('sub'),iW=ix('week');
       W.topics=R.slice(1).map(r=>({no:r[iN]||'',title:r[iT>=0?iT:0]||'',subs:r[iS]||'',sug:r[iW]||'',weeks:+(String(r[iW]||'').replace(/\D/g,''))||0,sem:''}));toast(W.topics.length+' topics read.');render()};
-    V.querySelectorAll('[data-t]').forEach(el=>el.oninput=()=>{const [i,k]=el.dataset.t.split('|');W.topics[i][k]=el.value});
+    V.querySelectorAll('[data-t]').forEach(el=>el.oninput=()=>{const [i,k]=el.dataset.t.split('|');W.topics[i][k]=k==='hrs'?(+el.value||0):el.value;if(k==='hrs')W.topics[i].weeks=weeksFor(+el.value,W.periods)});
     V.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{W.topics.splice(+b.dataset.del,1);render()});
     $('#w_add').onclick=()=>{W.topics.push({no:'',title:'New topic',subs:'',weeks:1,sem:''});render()};
+    const rl=$('#w_reload');if(rl) rl.onclick=()=>{if(W.topics.length&&!confirm('Replace the current list with the topics from the IB guide?'))return;W.topics=ibTopics(W.ib,W.level,W.periods);toast(W.topics.length+' topics loaded.');render()};
   }
   if(wStep===3){
     V.querySelectorAll('[data-year]').forEach(b=>b.onclick=()=>{W.year=+b.dataset.year;W.semester='';render()});
+    $('#w_last').onchange=e=>{W.last=+e.target.value};$('#w_rev').onchange=e=>{W.rev=+e.target.value;render()};$('#w_refl').onchange=e=>{W.reflect=e.target.checked;render()};
+    $('#w_sugg').onclick=()=>{if(W.topics.some(t=>t.sem)&&!confirm('Replace your current allocation with a suggestion?'))return;W.topics=suggestAllocation(W.topics,semCaps(S.terms),W);toast('Allocation suggested. Adjust the weeks if your unit teaches differently.',3800);render()};
     V.querySelectorAll('[data-a]').forEach(el=>el.onchange=()=>{const [i,k]=el.dataset.a.split('|');W.topics[i][k]=k==='weeks'?Math.max(0,+el.value||0):el.value;render()});
     V.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>{const [i,d]=b.dataset.mv.split('|').map(Number),j=i+d;if(j<0||j>=W.topics.length)return;[W.topics[i],W.topics[j]]=[W.topics[j],W.topics[i]];render()});
   }
@@ -836,10 +1037,10 @@ function bindW(){
   if(wStep===5){
     bindAI(V.querySelector('[data-aigroup="tlo"]'),()=>tloPrompt(W.subject,W.rows));
     V.querySelectorAll('[data-r]').forEach(el=>el.oninput=()=>{const [i,k]=el.dataset.r.split('|');W.rows[i][k]=k==='tlo'?lines(el.value):el.value});
-    $('#w_regen').onclick=()=>{const term=S.terms.find(t=>t.id===W.termId);if(term){W.rows=buildRows(W.topics,W.semester,term,W.rows);toast('Regenerated. TLOs kept where the week and topic are the same.');render()}};
+    $('#w_regen').onclick=()=>{const term=S.terms.find(t=>t.id===W.termId);if(term){W.rows=buildRows(W.topics,W.semester,term,W.rows,W);W.left=W.rows.left;toast('Regenerated. TLOs kept where the week and topic are the same.');render()}};
     $('#w_tloread').onclick=()=>{const R=parsePasted($('#w_tlo').value);if(!R)return toast('No table recognised.');let n=0;
       for(const r of R){const w=parseInt(String(r[0]).replace(/\D/g,''));const row=W.rows.find(x=>x.week===w);if(row&&r.length>1){row.tlo=r.slice(1).filter(Boolean);n++}}toast(`TLOs filled in for ${n} weeks.`);render()};
-    const rec=()=>{const t=S.terms.find(x=>x.id===W.termId);return {id:W.id,subject:W.subject,programme:W.programme,department:W.department,unit:W.unit,year:String(W.year),semester:W.semester,batch:W.batch,termId:W.termId,termLabel:t?t.label:'',rows:W.rows}};
+    const rec=()=>{const t=S.terms.find(x=>x.id===W.termId);return {id:W.id,subject:W.subject,programme:W.programme,department:W.department,unit:W.unit,year:String(W.year),semester:W.semester,batch:W.batch,termId:W.termId,termLabel:t?t.label:'',rows:W.rows,info:{level:W.level,periods:W.periods,teachers:W.teachers,room:W.room,reflect:W.reflect,rev:W.rev,last:W.last}}};
     $('#w_word').onclick=()=>sowDocx(Object.assign(rec(),{coordinatorName:S.me.name}),subjOf(W.subject));
     $('#w_pub').onclick=e=>run(e.target,async()=>{const r=await api('saveSOW',rec());W.id=r.id;toast(`Published. Every ${W.subject} lecturer with a Year ${W.year} class can now use it.`,4500);L={sowId:r.id};W=null;go('sowview')});
   }
