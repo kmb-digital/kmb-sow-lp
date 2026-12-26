@@ -266,6 +266,7 @@ function parsePasted(txt){
 
 /* ================= KMB CALENDAR → TERMS ================= */
 const SPECIAL=/break|cuti|action week|independent|peperiksaan|exam|study leave|revision week/i;
+const IRP=/\bIRP\b|intensive revision/i;
 function terms(cal){
   const W=[...(cal.minggu||[])].filter(w=>w.mula&&/^\d+$/.test(String(w.minggu))).sort((a,b)=>a.mula.localeCompare(b.mula));
   if(!W.length) return [];
@@ -280,7 +281,9 @@ function terms(cal){
     while(wk.length&&!wk[wk.length-1].week&&!wk[wk.length-1].special) wk.pop();
     if(!wk.length) return;
     const a=isoD(st), b=isoD(wk[wk.length-1].mula);
-    out.push({id:st,label:`${MON[a.getMonth()].slice(0,3)}–${MON[b.getMonth()].slice(0,3)} ${a.getFullYear()}`,weeks:wk,teach:wk.filter(w=>w.week).length});
+    // Semester 4 teaching stops when the Intensive Revision Programme (IRP) starts
+    const irp=(cal.acara||[]).filter(x=>IRP.test(x.tajuk)&&!/briefing|taklimat|meeting|mesyuarat/i.test(x.tajuk)&&x.mula>=st&&x.mula<end).map(x=>x.mula).sort()[0];
+    out.push({id:st,label:`${MON[a.getMonth()].slice(0,3)}–${MON[b.getMonth()].slice(0,3)} ${a.getFullYear()}`,weeks:wk,teach:wk.filter(w=>w.week).length,irp:irp?wk.filter(w=>w.week&&addD(w.mula,4)<irp).length:0});
   });
   return out;
 }
@@ -487,6 +490,8 @@ function buildRows(topics,sem,term,oldRows,opt={}){
   rows.left=queue.length; // topic weeks that did not fit
   return rows;
 }
+/* the same term, cut after teaching week n */
+function cutTerm(t,n){let k=0,end=t.weeks.length;for(let i=0;i<t.weeks.length;i++)if(t.weeks[i].week&&++k===n){end=i+1;break}return Object.assign({},t,{weeks:t.weeks.slice(0,end),teach:Math.min(n,t.teach)})}
 /* teaching weeks per semester (1–4) from the calendar: January terms are even semesters, June terms odd */
 function semCaps(terms){const j=terms.find(t=>isoD(t.id).getMonth()<5),u=terms.find(t=>isoD(t.id).getMonth()>=5);return [u,j,u,j].map(t=>t?t.teach:15)}
 function sylPrompt(subject){return `I am attaching the syllabus (subject guide) for ${subject}, taught at Kolej MARA Banting over 4 semesters (2 years).
@@ -934,6 +939,8 @@ function fitUnits(units,n){
     U.splice(bi,2,joinUnits(U[bi],U[bi+1]))}
   return U;
 }
+/* Semester 4: keep only the weeks before the IRP (or before the IB exam when the SOW does not mention IRP) */
+function beforeIRP(units){let i=units.findIndex(u=>/^\W*(IRP\b|intensive revision)/i.test(u.topic));if(i<0)i=units.findIndex(u=>/^\W*IB\s+(final\s+)?exam/i.test(u.topic));return i<0?units:units.slice(0,i)}
 /* line the old weeks up with the new term: drop the final exam when the calendar already has it, and put extra weeks before the exam */
 function prepUnits(units,term,sem){
   const U=units.filter(u=>!(u.exam&&hasExam(term))).map(u=>({...u})),n=newTeach(term).length;
@@ -985,6 +992,7 @@ const CAL_DEMO=(()=>{
   term('2027-01-04',['1','2','3','4','5','CHINESE NEW YEAR BREAK','6','7','8','MID-SEMESTER BREAK & HARI RAYA AIDILFITRI','9','10','11','12','ACTION WEEK','13','14','INDEPENDENT LEARNING WEEK','FINAL SEMESTER EXAMINATIONS']);
   term('2027-06-07',['1','2','3','4','5','6','7','MID-SEMESTER BREAK','8','9','10','11','12','ACTION WEEK','13','14','15','INDEPENDENT LEARNING WEEK','FINAL SEMESTER EXAMINATIONS']);
   acara.push({tajuk:'National Day',mula:'2027-08-31',tamat:'2027-08-31',kat:'cuti'},{tajuk:'Malaysia Day',mula:'2027-09-16',tamat:'2027-09-16',kat:'cuti'});
+  acara.push({tajuk:'IRP YEAR 2',mula:'2027-03-15',tamat:'2027-04-09',kat:'akademik'});
   return {minggu,acara,tetapan:{tahun:2027}};
 })();
 
@@ -1014,8 +1022,8 @@ const BM_SYL=[
 
 const Mock = {
   db(){
-    let d=LS.get('db',null); if(d&&d.v===10) return d;
-    d={v:10,Classes:[['S25AB',11],['S25F',4],['S25C',20],['S25D',18],['A25B',22],['A25C',21],['S26A',19],['S26B',20],['A26E',17]].map(([cls,size])=>({cls,size:String(size),year:''})),
+    let d=LS.get('db',null); if(d&&d.v===11) return d;
+    d={v:11,Classes:[['S25AB',11],['S25F',4],['S25C',20],['S25D',18],['A25B',22],['A25C',21],['S26A',19],['S26B',20],['A26E',17]].map(([cls,size])=>({cls,size:String(size),year:''})),
       Staff:[
              {staffNo:'100235',name:'DR AZLINDA BINTI SHAFIE',post:'DS Teacher',department:'SOCIAL SCIENCE',unit:'DIGITAL SOCIETY',role:'user',pin:''},{staffNo:'100236',name:'FARA AI’NI BINTI JAMAL',post:'DS Teacher',department:'SOCIAL SCIENCE',unit:'DIGITAL SOCIETY',role:'user',pin:''},
              {staffNo:'100901',name:'ENCIK MUHAMAD ZAHIRUDIN BIN MOHTAR',post:'HOD',department:'SOCIAL SCIENCE',unit:'ECONOMICS',role:'user',pin:''},{staffNo:'100902',name:'SAMPLE HOD SCIENCE',post:'HOD',department:'SCIENCE',unit:'BIOLOGY',role:'user',pin:''},{staffNo:'100903',name:'SAMPLE HOD MATHEMATICS',post:'HOD',department:'MATHEMATICS',unit:'MATHEMATICS',role:'user',pin:''},{staffNo:'100904',name:'SAMPLE HOD LANGUAGE',post:'HOD',department:'LANGUAGE DEPARTMENT',unit:'ENGLISH B',role:'user',pin:''},{staffNo:'100234',name:'SURYANI BINTI SULONG',post:'DS Teacher',department:'SOCIAL SCIENCE',unit:'DIGITAL SOCIETY',role:'admin',pin:''},
@@ -1033,7 +1041,7 @@ const Mock = {
       SOW:[], Plans:[],
       Timetables:[{staffNo:'100234',classes:[{cls:'S25AB',size:11,year:2},{cls:'S25F',size:4,year:2}],slots:[{day:1,s:'11:00',e:'11:50',cls:'S25AB'},{day:4,s:'11:50',e:'13:30',cls:'S25AB'},{day:2,s:'11:50',e:'13:30',cls:'S25F'},{day:4,s:'08:50',e:'09:40',cls:'S25F'}]}]};
     const T=terms(CAL_DEMO), jan=T[0];
-    const mk=(subj,syl,year,sem,batch,by,name,id)=>{const s=d.Subjects.find(x=>x.subject===subj);const rows=buildRows(syl,sem,jan,[]);
+    const mk=(subj,syl,year,sem,batch,by,name,id)=>{const s=d.Subjects.find(x=>x.subject===subj);const rows=buildRows(syl,sem,sem==='4'&&jan.irp?cutTerm(jan,jan.irp):jan,[]);
       return {id,subject:subj,programme:s.programme,department:s.department,unit:s.unit,year:String(year),semester:sem,batch,termId:jan.id,termLabel:jan.label,rows,coordinatorNo:by,coordinatorName:name,info:{level:/HL$/.test(subj)?'HL':'SL',periods:/HL$/.test(subj)?5:3,teachers:[name],room:''},status:'Published',publishedAt:'2026-12-20 10:15',updatedAt:'2026-12-20 10:15'}};
     const ds4=mk('DIGITAL SOCIETY SL',DS_SYL,2,'4','2025–2027','100234','SURYANI BINTI SULONG','sow-ds-y2');
     const tl={'Paper 1 and Paper 2 preparation':['Analyse unseen sources using the Paper 1 command terms','Construct a structured extended response linking concepts, content and contexts','Evaluate their own answers against the markbands']};
@@ -1207,7 +1215,7 @@ function pickIB(w){const k=w.ib;if(!k)return w;const name=k+' '+w.level,s=S.subj
 async function editSOW(id){
   const s=await api('getSOW',{id}), subj=subjOf(s.subject), syl=await api('getSyllabus',{subject:s.subject});
   const i=infoOf(s),level=i.level||levelOf(s.subject);
-  W=Object.assign({mode:i.mode||'',units:i.mode?rowUnits(s.rows):null,fit:i.mode?rowUnits(s.rows):null,fitKey:s.termId+'|'+s.semester,id:s.id,programme:s.programme,department:s.department,unit:s.unit,subject:s.subject,ib:ibKey(s.subject),level,periods:+i.periods||PERIODS[level],topics:syl.topics||[],year:+s.year,termId:s.termId,semester:s.semester,batch:s.batch,teachers:i.teachers||[s.coordinatorName],room:i.room||'',reflect:i.reflect!==false,rev:i.rev??1,last:i.last||3,rows:s.rows},subjFields(subj));
+  W=Object.assign({mode:i.mode||'',units:i.mode?rowUnits(s.rows):null,fit:i.mode?rowUnits(s.rows):null,stop:+i.stop||0,id:s.id,programme:s.programme,department:s.department,unit:s.unit,subject:s.subject,ib:ibKey(s.subject),level,periods:+i.periods||PERIODS[level],topics:syl.topics||[],year:+s.year,termId:s.termId,semester:s.semester,batch:s.batch,teachers:i.teachers||[s.coordinatorName],room:i.room||'',reflect:i.reflect!==false,rev:i.rev??1,last:i.last||3,rows:s.rows},subjFields(subj));
   wStep=5;go('sow');
 }
 /* ================= START: UPDATE AN EXISTING SOW, OR CREATE ONE ================= */
@@ -1223,6 +1231,12 @@ function vSowStart(){
   $('#st_new').onclick=()=>{W=newW();wStep=1;render()};
   $('#st_upd').onclick=()=>{W=Object.assign(newW(),{mode:'update',units:null,fit:null,out:[]});wStep=11;render()};
 }
+/* Semester 4 (IB) teaching stops before the IRP. The week comes from the KMB Calendar, else from the existing SOW, else 8 as a starting point. */
+const isSem4=()=>String(W.semester)==='4'&&W.programme==='IB';
+const oldUnits=()=>W.units?(isSem4()?beforeIRP(W.units):W.units):[];
+function stopWeek(t){const max=t?t.teach:20,old=W.units?beforeIRP(W.units).length:0;return Math.min(max,W.stop||(t&&t.irp)||(W.units&&old<W.units.length?old:0)||8)}
+function curTerm(){const t=S.terms.find(x=>x.id===W.termId);return t&&isSem4()?cutTerm(t,stopWeek(t)):t}
+function caps4(){const c=semCaps(S.terms);if(W.programme==='IB'){const t=S.terms.find(x=>isoD(x.id).getMonth()<5);c[3]=Math.min(c[3],stopWeek(t))}return c}
 /* ---------- step: read the existing SOW ---------- */
 function bodyOld(){
   const sc=W.src,ok=W.units&&W.units.length;
@@ -1234,11 +1248,11 @@ function bodyOld(){
     <details style="margin-top:12px" ${W.srcErr?'open':''}><summary class="sm" style="cursor:pointer">File cannot be read? Use an AI tool</summary><div style="margin-top:10px">
      <p class="sm mute" style="margin-top:0">Choose an AI tool. The prompt is copied: attach your file there, paste the prompt, then paste the table it gives below.</p>${aiButtons('old')}
      <textarea id="o_paste" placeholder="Paste the table from the AI here…" style="min-height:80px"></textarea><button class="btn amb" id="o_read" style="width:100%;margin-top:8px">Read the table</button></div></details></div>
-   ${ok?`<div class="card" style="margin-top:14px"><h3>${W.units.length} teaching weeks found</h3><p class="sm mute" style="margin-top:0">${esc(sc.name)}. Check that the topics are right. You can edit the wording later.</p>
+   ${ok?`<div class="card" style="margin-top:14px"><h3>${oldUnits().length} teaching weeks found</h3>${oldUnits().length<W.units.length?`<p class="sm" style="margin:0 0 6px"><b>Semester 4 stops before the IRP.</b> The last ${W.units.length-oldUnits().length} weeks (IRP, revision week, IB exam) are not carried over.</p>`:''}<p class="sm mute" style="margin-top:0">${esc(sc.name)}. Check that the topics are right. You can edit the wording later.</p>
     ${sc.R?`<details style="margin-bottom:10px"><summary class="sm" style="cursor:pointer">Topics in the wrong place? Match the columns</summary><div class="grid2" style="margin-top:8px">
      ${sc.opts.length>1?`<div><label class="f" for="o_tab">Sheet or table</label><select id="o_tab">${sc.opts.map(i=>`<option value="${i}" ${i===sc.ti?'selected':''}>${esc(sc.R.tables[i].name)} (${sc.R.tables[i].rows.length} rows)</option>`).join('')}</select></div>`:''}
      ${COLS.map(([k,l])=>`<div><label class="f" for="o_${k}">${l}</label><select id="o_${k}" data-map="${k}"><option value="-1">None</option>${sc.R.tables[sc.ti].rows[sc.hdr].map((h,i)=>`<option value="${i}" ${sc.map[k]===i?'selected':''}>${esc(flat(h).slice(0,60)||'Column '+(i+1))}</option>`).join('')}</select></div>`).join('')}</div></details>`:''}
-    <div class="scroll" style="max-height:440px;overflow-y:auto"><table class="stack"><thead><tr><th>Old week</th><th>Topic</th><th>Sub-topics</th><th>Supporting details</th></tr></thead><tbody>${W.units.map((u,i)=>`<tr><td>${i+1}</td><td><b>${esc(u.topic)}</b>${u.note?`<div class="sm" style="color:var(--terra)">${esc(u.note)}</div>`:''}</td><td>${esc(u.sub)}</td><td class="sm">${(u.det||[]).slice(0,4).map(esc).join('<br>')}${(u.det||[]).length>4?`<br><span class="mute">+${u.det.length-4} more</span>`:''}</td></tr>`).join('')}</tbody></table></div>
+    <div class="scroll" style="max-height:440px;overflow-y:auto"><table class="stack"><thead><tr><th>Old week</th><th>Topic</th><th>Sub-topics</th><th>Supporting details</th></tr></thead><tbody>${oldUnits().map((u,i)=>`<tr><td>${i+1}</td><td><b>${esc(u.topic)}</b>${u.note?`<div class="sm" style="color:var(--terra)">${esc(u.note)}</div>`:''}</td><td>${esc(u.sub)}</td><td class="sm">${(u.det||[]).slice(0,4).map(esc).join('<br>')}${(u.det||[]).length>4?`<br><span class="mute">+${u.det.length-4} more</span>`:''}</td></tr>`).join('')}</tbody></table></div>
     ${W.out.length?`<p class="sm" style="margin:12px 0 4px"><b>Left out.</b> The new breaks come from the KMB Calendar.</p><div class="chips">${W.out.map((l,i)=>`<span class="pill">${esc(l)} <button class="lnk" data-keep="${i}">Keep as a week</button></span>`).join('')}</div>`:''}</div>`:''}`;
 }
 const sowFields=()=>W.src.meta||{};
@@ -1263,7 +1277,7 @@ async function readOld(file){
     W.src={name:file.name,R,opts,meta:sowMeta(file.name,R)};
     takeTable(opts.reduce((a,b)=>sc[b]>sc[a]?b:a,opts[0]));
     if(!W.units.length) throw new Error('The table was found, but no teaching weeks could be read. Use the AI option below.');
-    applyMeta();toast(`${W.units.length} teaching weeks read.`);
+    applyMeta();toast(`${oldUnits().length} teaching weeks read.`);
   }catch(e){W.units=null;W.srcErr=e.message||String(e)}
   render();
 }
@@ -1302,33 +1316,33 @@ async function leaveUpdate(to){
   if(wStep===5&&W.rows.length) W.fit=rowUnits(W.rows);
   if(to===4){await ensureCal();if(!W.termId){const sem=W.semester;W.termId=termForSem(sem||W.year*2);W.semester=sem||semFor(W.termId,W.year)}}
   if(to===13||to===5){
-    await ensureCal();const term=S.terms.find(t=>t.id===W.termId);if(!term) throw new Error('Choose the term first.');
-    const key=W.termId+'|'+W.semester;if(!W.fit||W.fitKey!==key){W.fit=prepUnits(W.units,term,W.semester);W.fitKey=key}
+    await ensureCal();const term=curTerm();if(!term) throw new Error('Choose the term first.');
+    const key=W.termId+'|'+W.semester+'|'+term.teach;if(!W.fit||W.fitKey!==key){W.fit=prepUnits(oldUnits(),term,W.semester);W.fitKey=key}
     if(to===5){const n=newTeach(term).length;if(W.fit.length>n){wStep=13;render();throw new Error(`${W.fit.length-n} week${W.fit.length-n>1?'s do':' does'} not fit yet. Merge or remove weeks first.`)}
       W.rows=unitRows(W.fit,term,W.semester)}
   }
 }
 /* ---------- step: old weeks on the new calendar ---------- */
 function bodyFit(){
-  const term=S.terms.find(t=>t.id===W.termId),n=newTeach(term).length,o=W.fit.length,add=W.fit.filter(u=>u.added).length,over=o-n;
+  const term=curTerm(),n=newTeach(term).length,o=W.fit.length,add=W.fit.filter(u=>u.added).length,over=o-n;
   let k=0;const line=(u,i,w)=>`<tr class="${w?'':'over'}"><td>${w?`<b>Week ${w.week}</b><div class="sm mute" style="white-space:nowrap">${wkDates(w)}</div>${w.remark?`<div class="sm" style="color:var(--terra)">${esc(w.remark)}</div>`:''}`:'<b>No week left</b>'}</td>
      <td><b>${esc(u.topic)}</b>${u.sub?`<div class="sm">${esc(u.sub)}</div>`:''}${u.note?`<div class="sm" style="color:var(--terra)">${esc(u.note)}</div>`:''}</td>
      <td class="sm mute" style="white-space:nowrap">${u.added?'Added':(u.old||[]).length?'Week '+(u.old.length>1?u.old[0]+'–'+u.old[u.old.length-1]:u.old[0]):'—'}</td>
      <td><div class="fita"><button class="btn sm" data-fu="${i}" aria-label="Move up" ${i?'':'disabled'}>↑</button> <button class="btn sm" data-fd="${i}" aria-label="Move down" ${i<o-1?'':'disabled'}>↓</button> <button class="btn sm" data-fm="${i}" ${i<o-1?'':'disabled'}>Merge with next</button> <button class="btn sm" data-fa="${i}">+ Week</button> <button class="btn sm ghost" data-fx="${i}" aria-label="Remove">✕</button></div></td></tr>`;
   const rows=term.weeks.map(w=>{if(w.special)return `<tr class="special"><td style="white-space:nowrap">${wkDates(w)}</td><td colspan="3">${esc(w.special)}</td></tr>`;const i=k++;return i<o?line(W.fit[i],i,w):`<tr><td><b>Week ${w.week}</b><div class="sm mute">${wkDates(w)}</div></td><td colspan="3" class="mute">Empty. It will be filled with revision.</td></tr>`}).join('')+W.fit.slice(n).map((u,j)=>line(u,n+j,null)).join('');
   return `<div class="card"><h3>${esc(W.subject)} · Semester ${esc(W.semester)} · ${esc(term.label)}</h3>
-    <div class="fitbar"><div><b>${W.units.length}</b><span>weeks in the existing SOW</span></div><i>→</i><div><b>${n}</b><span>teaching weeks this term</span></div></div>
+    <div class="fitbar"><div><b>${oldUnits().length}</b><span>${isSem4()?'weeks before the IRP in the existing SOW':'weeks in the existing SOW'}</span></div><i>→</i><div><b>${n}</b><span>${isSem4()?'teaching weeks before the IRP this term':'teaching weeks this term'}</span></div></div>
     ${over>0?`<p style="color:var(--terra);font-weight:600;margin:10px 0">${over} week${over>1?'s do':' does'} not fit. Merge weeks yourself, or let the system join repeated weeks first (IRP, exam, revision), then weeks on the same topic.</p>`
      :add?`<p style="margin:10px 0">${add} extra week${add>1?'s':''} this term, added as revision. Use ↑ and ↓ to move ${add>1?'them':'it'}, or change the topic in the next step.</p>`:'<p style="margin:10px 0">Every week has a place. Check the breaks fall where you expect.</p>'}
     <div style="display:flex;gap:8px;flex-wrap:wrap">${over>0?'<button class="btn amb" id="f_auto">Fit automatically</button>':''}<button class="btn sm" id="f_reset">Start again from the existing SOW</button></div></div>
    <div class="scroll" style="margin-top:14px"><table class="stack"><thead><tr><th>New week</th><th>Topic</th><th>Was</th><th>Change</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 function bindFit(V){
-  const term=S.terms.find(t=>t.id===W.termId),n=newTeach(term).length,F=W.fit,on=(a,f)=>V.querySelectorAll(`[data-${a}]`).forEach(b=>b.onclick=()=>{f(+b.dataset[a]);const y=scrollY;render();requestAnimationFrame(()=>scrollTo(0,y))});
+  const term=curTerm(),n=newTeach(term).length,F=W.fit,on=(a,f)=>V.querySelectorAll(`[data-${a}]`).forEach(b=>b.onclick=()=>{f(+b.dataset[a]);const y=scrollY;render();requestAnimationFrame(()=>scrollTo(0,y))});
   on('fu',i=>{[F[i-1],F[i]]=[F[i],F[i-1]]});on('fd',i=>{[F[i+1],F[i]]=[F[i],F[i+1]]});on('fm',i=>{F.splice(i,2,joinUnits(F[i],F[i+1]))});
   on('fa',i=>{F.splice(i+1,0,{topic:'Revision',sub:'Revision and past-paper practice',det:[],strat:'',note:'',added:true})});on('fx',i=>{F.splice(i,1)});
   if($('#f_auto')) $('#f_auto').onclick=()=>{W.fit=fitUnits(F,n);toast('Done. Check the merged weeks.',3500);render()};
-  $('#f_reset').onclick=()=>{W.fit=prepUnits(W.units,term,W.semester);render()};
+  $('#f_reset').onclick=()=>{W.fit=prepUnits(oldUnits(),term,W.semester);render()};
 }
 async function vSow(){
   if(!W) return vSowStart();
@@ -1368,7 +1382,7 @@ async function vSow(){
      ${W.topics.map((t,i)=>`<tr><td><input value="${esc(t.no)}" data-t="${i}|no" style="width:76px"></td><td><input value="${esc(t.title)}" data-t="${i}|title"></td><td><textarea data-t="${i}|subs" style="min-height:58px">${esc(t.subs)}</textarea></td><td><input type="number" min="0" value="${esc(t.hrs||'')}" data-t="${i}|hrs" style="width:76px" placeholder="—"></td><td><button class="btn sm ghost" data-del="${i}" aria-label="Remove topic">✕</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No topics yet. Use the AI tool above, or add topics by hand.</div>'}`;
   } else if(wStep===3){
     await ensureCal();
-    const caps=semCaps(S.terms), fixed=i=>(i>0&&W.reflect?1:0)+(+W.rev||0);
+    const caps=caps4(), fixed=i=>(i>0&&W.reflect?1:0)+(+W.rev||0);
     const per=['1','2','3','4'].map(s=>W.topics.filter(t=>t.sem===s).reduce((a,t)=>a+(+t.weeks||0),0)+fixed(+s-1));
     body=`<div class="card"><h3>I am the Subject Coordinator for</h3><div class="chips">${[1,2].map(y=>`<button class="chip ${W.year===y?'on':''}" data-year="${y}">Year ${y}<small>Semesters ${y*2-1} and ${y*2}</small></button>`).join('')}</div>
      <p class="sm mute" style="margin-bottom:0">Allocate topics across all four semesters so both coordinators share one plan. You generate the scheme of work for your own year.</p></div>
@@ -1378,7 +1392,7 @@ async function vSow(){
       <label class="sm" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="w_refl" ${W.reflect?'checked':''} style="width:auto"> Week 1 of Semesters 2–4: reflection on last semester's lessons and final exam questions</label>
       <button class="btn amb" id="w_sugg" style="width:100%;margin-top:12px">Suggest an allocation</button>
       <div class="hint">Uses ${W.periods} periods a week and the teaching weeks in the KMB Calendar. You can change anything afterwards.</div></div>
-     <div class="semc" style="margin-top:14px">${['1','2','3','4'].map((s,i)=>`<div class="card" style="padding:14px${+s>W.year*2||+s<W.year*2-1?';opacity:.6':''}"><b>Semester ${s}</b><div class="sm mute">${per[i]} of ${caps[i]} teaching weeks</div><div class="bar ${per[i]>caps[i]?'over':''}"><i style="width:${Math.min(100,per[i]/caps[i]*100)}%"></i></div></div>`).join('')}</div>
+     <div class="semc" style="margin-top:14px">${['1','2','3','4'].map((s,i)=>`<div class="card" style="padding:14px${+s>W.year*2||+s<W.year*2-1?';opacity:.6':''}"><b>Semester ${s}</b><div class="sm mute">${per[i]} of ${caps[i]} teaching weeks${i===3&&W.programme==='IB'?' before the IRP':''}</div><div class="bar ${per[i]>caps[i]?'over':''}"><i style="width:${Math.min(100,per[i]/caps[i]*100)}%"></i></div></div>`).join('')}</div>
      <div class="scroll"><table class="stack"><thead><tr><th>Topic</th><th>Semester</th><th>Weeks</th><th>Order</th></tr></thead><tbody>
      ${W.topics.map((t,i)=>`<tr><td><b>${esc(t.no)}</b> ${esc(t.title)}${t.hrs?`<div class="sm mute">${t.hrs} h in the IB guide</div>`:''}</td><td><select data-a="${i}|sem" style="width:auto">${['','1','2','3','4'].map(s=>`<option value="${s}" ${t.sem===s?'selected':''}>${s?'Semester '+s:'—'}</option>`).join('')}</select></td>
       <td><input type="number" min="0" max="20" value="${esc(t.weeks||0)}" data-a="${i}|weeks" style="width:84px"></td>
@@ -1387,17 +1401,18 @@ async function vSow(){
     await ensureCal();
     if(!W.termId&&S.terms[0]) W.termId=S.terms[0].id;
     if(W.termId&&!W.semester) W.semester=semFor(W.termId,W.year);
-    const term=S.terms.find(t=>t.id===W.termId);
+    const term=curTerm(),full=S.terms.find(t=>t.id===W.termId);
     body=`<div class="card"><h3>Teaching weeks from the KMB Calendar</h3>${DEMO?'<p class="sm" style="color:var(--terra);font-weight:600;margin-top:0">Preview: sample calendar in the same shape as the KMB Calendar. The live system reads it directly.</p>':''}
      <div class="grid2"><div><label class="f" for="w_term">Term</label><select id="w_term">${S.terms.map(t=>`<option value="${t.id}" ${t.id===W.termId?'selected':''}>${t.label} · ${t.teach} teaching weeks</option>`).join('')}</select></div>
      <div><label class="f" for="w_sem">Semester</label><select id="w_sem">${['1','2','3','4'].map(s=>`<option value="${s}" ${s===String(W.semester)?'selected':''}>Semester ${s} (Year ${+s>2?2:1})</option>`).join('')}</select><div class="hint">Usually Semester 2 or 4 for January terms, and 1 or 3 for June terms.</div></div>
+     ${isSem4()&&term?`<div><label class="f" for="w_stop">Last teaching week before the IRP</label><select id="w_stop">${full.weeks.filter(w=>w.week).map((w,i)=>`<option value="${i+1}" ${i+1===term.teach?'selected':''}>Week ${w.week} (${wkDates(w)})</option>`).join('')}</select><div class="hint">${full.irp?'From the IRP date in the KMB Calendar.':'The KMB Calendar has no IRP date for this term, so please check this week.'} The scheme of work stops here.</div></div>`:''}
      <div><label class="f" for="w_batch">Batch</label><input id="w_batch" value="${esc(W.batch)}" placeholder="e.g. 2026–2028"></div>
      <div><label class="f" for="w_room">Room</label><input id="w_room" value="${esc(W.room)}" placeholder="e.g. Bilik Sumber 4"></div></div>
      ${teacherPick()}</div>
      ${term?`<div class="scroll" style="margin-top:14px"><table class="stack"><thead><tr><th>Week</th><th>Dates</th><th>Notes</th></tr></thead><tbody>${term.weeks.map(w=>`<tr class="${w.special?'special':''}"><td>${w.week?'Week '+w.week:'—'}</td><td>${wkDates(w)}</td><td>${esc(w.special||w.remark||'')}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">No terms found in the calendar.</div>'}`;
   } else {
     await ensureCal();
-    const term=S.terms.find(t=>t.id===W.termId);
+    const term=curTerm();
     if(!upd&&!W.rows.length&&term){W.rows=buildRows(W.topics,W.semester,term,[],W);W.left=W.rows.left}
     const hasDet=W.rows.some(r=>(r.det||[]).length);
     body=`<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><div><b>${esc(W.subject)}</b> · Year ${W.year} · Semester ${esc(W.semester)} · ${esc(term?term.label:'')}</div>${upd?'':'<button class="btn sm" id="w_regen">Regenerate from allocation</button>'}</div>${W.left?`<p class="sm" style="color:var(--terra);font-weight:600;margin:8px 0 0">${W.left} week${W.left>1?'s':''} of topics did not fit into this term. Go back to Allocate and move them to another semester.</p>`:''}</div>
@@ -1459,22 +1474,23 @@ function bindW(){
   if(wStep===3){
     V.querySelectorAll('[data-year]').forEach(b=>b.onclick=()=>{W.year=+b.dataset.year;W.semester='';render()});
     $('#w_last').onchange=e=>{W.last=+e.target.value};$('#w_rev').onchange=e=>{W.rev=+e.target.value;render()};$('#w_refl').onchange=e=>{W.reflect=e.target.checked;render()};
-    $('#w_sugg').onclick=()=>{if(W.topics.some(t=>t.sem)&&!confirm('Replace your current allocation with a suggestion?'))return;W.topics=suggestAllocation(W.topics,semCaps(S.terms),W);toast('Allocation suggested. Adjust the weeks if your unit teaches differently.',3800);render()};
+    $('#w_sugg').onclick=()=>{if(W.topics.some(t=>t.sem)&&!confirm('Replace your current allocation with a suggestion?'))return;W.topics=suggestAllocation(W.topics,caps4(),W);toast('Allocation suggested. Adjust the weeks if your unit teaches differently.',3800);render()};
     V.querySelectorAll('[data-a]').forEach(el=>el.onchange=()=>{const [i,k]=el.dataset.a.split('|');W.topics[i][k]=k==='weeks'?Math.max(0,+el.value||0):el.value;render()});
     V.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>{const [i,d]=b.dataset.mv.split('|').map(Number),j=i+d;if(j<0||j>=W.topics.length)return;[W.topics[i],W.topics[j]]=[W.topics[j],W.topics[i]];render()});
   }
   if(wStep===4){
-    $('#w_term').onchange=e=>{W.termId=e.target.value;W.semester=semFor(W.termId,W.year);collectW4();render()};
+    if($('#w_stop')) $('#w_stop').onchange=e=>{W.stop=+e.target.value;W.fit=null;collectW4();render()};
+    $('#w_term').onchange=e=>{W.stop=0;W.termId=e.target.value;W.semester=semFor(W.termId,W.year);collectW4();render()};
     const ot=$('#w_tother');if(ot) ot.onchange=()=>{collectW4();render()};
     $('#w_sem').onchange=e=>{W.semester=e.target.value;W.year=+W.semester>2?2:1;collectW4();render()};
   }
   if(wStep===5){
     bindAI(V.querySelector('[data-aigroup="tlo"]'),()=>tloPrompt(W.subject,W.rows));
     V.querySelectorAll('[data-r]').forEach(el=>el.oninput=()=>{const [i,k]=el.dataset.r.split('|');W.rows[i][k]=k==='tlo'||k==='det'?lines(el.value):el.value});
-    if($('#w_regen')) $('#w_regen').onclick=()=>{const term=S.terms.find(t=>t.id===W.termId);if(term){W.rows=buildRows(W.topics,W.semester,term,W.rows,W);W.left=W.rows.left;toast('Regenerated. TLOs kept where the week and topic are the same.');render()}};
+    if($('#w_regen')) $('#w_regen').onclick=()=>{const term=curTerm();if(term){W.rows=buildRows(W.topics,W.semester,term,W.rows,W);W.left=W.rows.left;toast('Regenerated. TLOs kept where the week and topic are the same.');render()}};
     $('#w_tloread').onclick=()=>{const R=parsePasted($('#w_tlo').value);if(!R)return toast('No table recognised.');let n=0;
       for(const r of R){const w=parseInt(String(r[0]).replace(/\D/g,''));const row=W.rows.find(x=>x.week===w);if(row&&r.length>1){row.tlo=r.slice(1).filter(Boolean);n++}}toast(`TLOs filled in for ${n} weeks.`);render()};
-    const rec=()=>{const t=S.terms.find(x=>x.id===W.termId);return {id:W.id,subject:W.subject,programme:W.programme,department:W.department,unit:W.unit,year:String(W.year),semester:W.semester,batch:W.batch,termId:W.termId,termLabel:t?t.label:'',rows:W.rows,info:{level:W.level,periods:W.periods,teachers:W.teachers,room:W.room,reflect:W.reflect,rev:W.rev,last:W.last,mode:W.mode||''}}};
+    const rec=()=>{const t=curTerm();return {id:W.id,subject:W.subject,programme:W.programme,department:W.department,unit:W.unit,year:String(W.year),semester:W.semester,batch:W.batch,termId:W.termId,termLabel:t?t.label:'',rows:W.rows,info:{level:W.level,periods:W.periods,teachers:W.teachers,room:W.room,reflect:W.reflect,rev:W.rev,last:W.last,mode:W.mode||'',stop:isSem4()?stopWeek(S.terms.find(t=>t.id===W.termId)):''}}};
     $('#w_word').onclick=()=>sowDocx(Object.assign(rec(),{coordinatorName:S.me.name}),subjOf(W.subject));
     $('#w_pub').onclick=e=>run(e.target,async()=>{
       if(!W.id){const x=rec(),dup=(await api('listSOW',{})).find(s=>s.subject===x.subject&&String(s.year)===x.year&&String(s.semester)===String(x.semester)&&s.termId===x.termId);
