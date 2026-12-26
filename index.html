@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script>/* keep the chosen view from the first paint */try{if(localStorage.getItem('sowlp.view')==='desktop'&&matchMedia('(pointer: coarse)').matches)document.querySelector('meta[name=viewport]').setAttribute('content','width=1180, initial-scale='+Math.min(1,screen.width/1180).toFixed(3))}catch(e){}</script>
 <title>Scheme of Work &amp; Lesson Plan Generator</title>
 <meta name="claude:search" content="A college web app with two generators: one builds a semester scheme of work from a syllabus and the academic calendar, the other turns a chosen scheme of work and a personal timetable into weekly lesson plans that can be finished with an AI chat and copied into OneNote or Word. Dark blue and cream school admin look with a schemes of work library grouped by department.">
 <meta name="description" content="Kolej MARA Banting · Generate schemes of work and weekly lesson plans for every subject.">
@@ -90,8 +91,9 @@ th{font-size:13px;color:var(--mute)}
 #nav a{flex:none;color:#ffffffb8;text-decoration:none;font-weight:600;padding:8px 14px;border-radius:99px;min-height:40px;display:flex;align-items:center}
 #nav a.on{background:#ffffff24;color:#fff}
 #app header .who{font-size:13px;opacity:.85;text-align:right;line-height:1.3}
+#app header .vm{padding:0 9px;display:grid;place-items:center}[data-viewmode][hidden]{display:none!important}
 #app header .out{background:none;border:1px solid #ffffff55;color:#fff;border-radius:10px;min-height:36px;padding:0 12px;font-size:14px}
-@media(max-width:760px){#nav{order:3;flex-basis:100%;margin:0 0 8px}#app header .who{display:none}#app header .brand{flex:1}}
+@media(max-width:760px){#nav{order:3;flex-basis:100%;margin:0 0 8px}#app header .who{display:none}#app header .brand{flex:1;font-size:16px;min-width:0}}
 main{padding:24px 0 48px}main.flush{padding-top:0}
 .crumb{display:inline-flex;align-items:center;min-height:44px;color:var(--mute);text-decoration:none;font-weight:600;margin-bottom:6px}
 .ptitle{display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin-bottom:16px}.ptitle h2{font-size:clamp(26px,3.6vw,38px);margin:0;flex:1 1 300px}
@@ -102,6 +104,7 @@ main{padding:24px 0 48px}main.flush{padding-top:0}
   <a class="brand" href="#home" data-go="home">SOW &amp; LP Generator</a>
   <nav id="nav" aria-label="Main"></nav>
   <div class="who" id="who"></div>
+  <button class="out vm" type="button" data-viewmode hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="14" height="11" rx="1.5"/><path d="M6 19h6"/><rect x="17" y="9" width="5" height="11" rx="1.2"/></svg></button>
   <button class="out" id="out">Sign out</button>
  </div></header>
  <main><div class="wrap" id="view"></div></main>
@@ -210,7 +213,7 @@ footer img{width:44px;display:block;margin:0 auto 6px}footer b{color:var(--ink)}
 <footer>
  <img src="https://kmb-digital.github.io/assets/logo-kmb-256.png" alt="Logo Kolej MARA Banting">
  Developed by<br><b>Digitalization in Teaching &amp; Learning Unit</b>
- <div><button class="btn sm hide" id="inst" style="margin-top:12px">Install on home screen</button><div class="hint hide" id="iosTip">On iPhone: tap Share, then Add to Home Screen.</div></div>
+ <div><button class="btn sm" type="button" data-viewmode hidden style="margin-top:12px"><span data-vl>Desktop view</span></button> <button class="btn sm hide" id="inst" style="margin-top:12px">Install on home screen</button><div class="hint hide" id="iosTip">On iPhone: tap Share, then Add to Home Screen.</div></div>
 </footer>
 <div id="printv"></div>
 
@@ -1741,6 +1744,25 @@ try{
 /* ================= START ================= */
 if(DEMO) $('#demonote').classList.remove('hide');
 (async()=>{if(TOKEN){try{if(DEMO)Mock.me();await enter(null)}catch(e){signOut()}}})();
+
+/* Phone view / Desktop view button. An installed app has no browser menu, so the switch lives in the app.
+   Any element with data-viewmode is a button; the label goes in its <span data-vl>. Shown on touch screens only. */
+(function(){
+  var KEY='sowlp.view',m=document.querySelector('meta[name=viewport]'),W=1180,PHONE='width=device-width, initial-scale=1';
+  var touch=matchMedia('(pointer: coarse)').matches,get=function(){try{return localStorage.getItem(KEY)||'phone'}catch(e){return m.getAttribute('data-m')||'phone'}};
+  var wide=function(){return get()==='desktop'||innerWidth>screen.width*1.25};
+  function apply(v){m.setAttribute('data-m',v);m.setAttribute('content',v==='desktop'?'width='+W+', initial-scale='+(Math.min(1,screen.width/W)).toFixed(3):PHONE)}
+  function label(){var w=wide();document.querySelectorAll('[data-viewmode]').forEach(function(b){b.hidden=!touch;b.setAttribute('aria-label',w?'Phone view':'Desktop view');var s=b.querySelector('[data-vl]');if(s)s.textContent=w?'Phone view':'Desktop view'})}
+  function tip(){
+    var d=document.createElement('div');d.setAttribute('role','dialog');d.setAttribute('aria-label','Turn off Desktop site');d.style.cssText='position:fixed;inset:0;z-index:9999;background:rgba(8,16,40,.55);display:grid;place-items:center;padding:20px';
+    d.innerHTML='<div style="background:#fff;color:#1b2233;border-radius:18px;padding:24px;max-width:460px;font:16px/1.5 system-ui,sans-serif"><b style="font-size:20px">Your browser is set to Desktop site</b><ol style="padding-left:20px;margin:12px 0"><li>Open this page in Chrome, not from the app icon.</li><li>Tap \u22ee at the top right and untick <b>Desktop site</b>.</li><li>Close the app fully and open it again.</li></ol><button type="button" style="font:inherit;font-weight:700;background:#1b3b6f;color:#fff;border:0;border-radius:12px;padding:12px 20px;min-height:44px">OK</button></div>';
+    d.querySelector('button').onclick=function(){d.remove()};document.body.appendChild(d);d.querySelector('button').focus()}
+  document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-viewmode]');if(!b)return;
+    var mn=b.closest('[data-menu]');if(mn)mn.hidden=true;
+    var v=wide()?'phone':'desktop';try{localStorage.setItem(KEY,v)}catch(x){}apply(v);
+    setTimeout(function(){label();scrollTo(0,0);if(v==='phone'&&innerWidth>screen.width*1.25)tip()},450)});
+  addEventListener('resize',label);label();
+})();
 
 }
 </script>
