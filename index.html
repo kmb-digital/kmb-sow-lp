@@ -155,6 +155,13 @@ main{padding:24px 0 48px}main.flush{padding-top:0}
 .ai a.on{border-color:var(--navy);background:var(--card)}
 .bar{height:8px;background:var(--soft);border-radius:9px;margin-top:8px;overflow:hidden}.bar i{display:block;height:8px;border-radius:9px;background:var(--amber)}
 .bar.over i{background:var(--terra)}
+.pick2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin-top:6px}
+.pickc{background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:22px;text-align:left;display:flex;flex-direction:column;gap:8px;align-items:flex-start;min-height:200px;font:inherit;color:inherit;cursor:pointer}
+.pickc b{font-family:Georgia,serif;font-size:23px;line-height:1.2}.pickc>span:not(.pill){color:var(--mute);line-height:1.45}.pickc em{margin-top:auto;font-style:normal;font-weight:700;color:var(--navy)}
+.pickc.main{border-color:var(--navy);box-shadow:0 10px 26px #1b3b6f1f}.pickc:hover{border-color:var(--navy)}.pickc:focus-visible{outline:3px solid var(--navy);outline-offset:2px}
+.fitbar{display:flex;gap:16px;align-items:center;flex-wrap:wrap}.fitbar b{font-size:30px;font-family:Georgia,serif;margin-right:8px}.fitbar span{color:var(--mute)}.fitbar i{font-style:normal;font-size:22px;color:var(--mute)}
+.fita{display:flex;gap:6px;flex-wrap:wrap}@media(min-width:900px){.fita{flex-wrap:nowrap}.fita .btn{white-space:nowrap}}
+tr.over td{background:#fbe9e2}.lnk{border:0;background:none;color:var(--navy);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;padding:4px}
 .semc{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px;margin-bottom:14px}
 .special td{background:var(--soft);font-weight:600}
 </style>
@@ -425,15 +432,19 @@ async function sowDocx(sow,subj){
   const W=[2300,3200,4600,5300];
   const cell=(c,w,o={})=>`<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${o.span?`<w:gridSpan w:val="${o.span}"/>`:''}${o.fill?`<w:shd w:val="clear" w:color="auto" w:fill="${o.fill}"/>`:''}</w:tcPr>${c}</w:tc>`;
   const multi=a=>a.length?a.map(t=>par(t)).join(''):par('');
+  const uq=a=>[...new Set(a)];
+  // the coordinator's own supporting details first, then the learning outcomes and teaching strategies
+  const details=b=>{const d=uq(b.det),t=uq(b.tlo),s=uq(b.strat.flatMap(x=>x.split(/;\s*/)));if(!d.length&&!s.length)return multi(t.map((x,i)=>`${i+1}. ${x}`));
+    return d.map(x=>par('• '+x)).join('')+(t.length?par('Topic Learning Outcomes',{b:1})+t.map((x,i)=>par(`${i+1}. ${x}`)).join(''):'')+(s.length?par('Teaching strategies: '+s.join(', '),{i:1}):'')||par('')};
   // join weeks that teach the same topic into one row, as in the KMB scheme of work
   const blocks=[];
   for(const r of sow.rows){const lb=blocks[blocks.length-1];
-    if(!r.special&&lb&&!lb.special&&lb.topic===String(r.topic).replace(/ \(continued\)$/,'')){lb.to=r;lb.subs.push(...String(r.sub).split(';').map(t=>t.trim()).filter(t=>t&&t!=='(continued)'));lb.tlo.push(...(r.tlo||[]));if(r.remark)lb.remark.push(r.remark);continue}
-    blocks.push(r.special?{special:r.special,from:r,to:r}:{topic:String(r.topic).replace(/ \(continued\)$/,''),from:r,to:r,subs:String(r.sub).split(';').map(t=>t.trim()).filter(t=>t&&t!=='(continued)'),tlo:[...(r.tlo||[])],remark:r.remark?[r.remark]:[]});}
+    if(!r.special&&lb&&!lb.special&&lb.topic===String(r.topic).replace(/ \(continued\)$/,'')){lb.to=r;lb.subs.push(...String(r.sub).split(';').map(t=>t.trim()).filter(t=>t&&t!=='(continued)'));lb.tlo.push(...(r.tlo||[]));lb.det.push(...(r.det||[]));if(r.strat)lb.strat.push(r.strat);if(r.remark)lb.remark.push(r.remark);continue}
+    blocks.push(r.special?{special:r.special,from:r,to:r}:{topic:String(r.topic).replace(/ \(continued\)$/,''),from:r,to:r,subs:String(r.sub).split(';').map(t=>t.trim()).filter(t=>t&&t!=='(continued)'),tlo:[...(r.tlo||[])],det:[...(r.det||[])],strat:r.strat?[r.strat]:[],remark:r.remark?[r.remark]:[]});}
   const span=b=>{const n=sow.rows.indexOf(b.to)-sow.rows.indexOf(b.from)+1,wk=b.from.week?(b.from.week===b.to.week?`(Week ${b.from.week})`:`(Week ${b.from.week}–${b.to.week})`):'';return [`${n} week${n>1?'s':''}`,`${shortD(b.from.mula)} – ${shortD(addD(b.to.mula,4))}`,wk].filter(Boolean)};
   const hdr=`<w:tr><w:trPr><w:tblHeader/><w:cantSplit/></w:trPr>${['No. of weeks / Duration','Course Content','Prescribed areas / Sub-topics','Supporting details (Topic Learning Outcomes)'].map((h,i)=>cell(par(h,{b:1,c:1}),W[i],{fill:'D9E2F3'})).join('')}</w:tr>`;
   const body=blocks.map(b=>b.special?`<w:tr><w:trPr><w:cantSplit/></w:trPr>${cell(multi(span(b)),W[0],{fill:'F2F2F2'})}${cell(par(b.special.toUpperCase(),{b:1,c:1}),W[1]+W[2]+W[3],{span:3,fill:'F2F2F2'})}</w:tr>`:
-    `<w:tr><w:trPr><w:cantSplit/></w:trPr>${cell(multi(span(b))+b.remark.map(m=>par(m,{sz:15,i:1})).join(''),W[0])}${cell(par(b.topic,{b:1}),W[1])}${cell(multi([...new Set(b.subs)]),W[2])}${cell(multi(b.tlo.map((t,i)=>`${i+1}. ${t}`)),W[3])}</w:tr>`).join('');
+    `<w:tr>${b.det.length+b.subs.length+b.tlo.length>16?'':'<w:trPr><w:cantSplit/></w:trPr>'}${cell(multi(span(b))+b.remark.map(m=>par(m,{sz:15,i:1})).join(''),W[0])}${cell(par(b.topic,{b:1}),W[1])}${cell(multi([...new Set(b.subs)]),W[2])}${cell(details(b),W[3])}</w:tr>`).join('');
   const brd=['top','left','bottom','right','insideH','insideV'].map(b=>`<w:${b} w:val="single" w:sz="4" w:space="0" w:color="000000"/>`).join('');
   const dept=/DEPARTMENT/.test(sow.department)?sow.department:'DEPARTMENT OF '+sow.department;
   const teach=sow.rows.filter(r=>r.week).length, yr=sow.termId?isoD(sow.termId).getFullYear():'';
@@ -689,6 +700,266 @@ function ascParse(pages){
   return out;
 }
 
+/* ================= READ AN EXISTING SCHEME OF WORK (Word, Excel, PDF) =================
+   Every reader returns {tables:[{name,rows:[[text]]}], text:[lines outside the tables]}.
+   convertSOW() turns one table into teaching weeks: [{topic,sub,det:[],strat,note,exam}] plus what was left out. */
+const COLS=[['week','Week or number of weeks'],['dates','Dates'],['no','Topic number'],['topic','Topic / course content'],['sub','Sub-topic / prescribed areas'],['det','Supporting details'],['strat','Teaching strategies']];
+const COLRE={week:/^(no\.?\s*of\s*)?weeks?\b|^minggu/i,dates:/\bdates?\b|tarikh|duration/i,no:/^(no\.?|bil\.?|chapter|unit|unit\s*\/\s*chap\w*)$/i,topic:/course content|^contents?\b|^topi[ck]s?\b|kandungan|^content/i,sub:/further|guidance|prescribed|sub-?\s?topi[ck]/i,det:/supporting|outcome|possible examples/i,strat:/strateg|aktiviti|activities/i};
+const OLDBREAK=/\bbreak\b|\bcuti\b|hari raya|action week|independent learning|study leave|chinese new year|holiday/i;
+const OLDEXAM=/\bexams?\b|examination|peperiksaan/i;
+const flat=s=>String(s??'').replace(/[\u00a0\s]+/g,' ').trim();
+const BULLET=/^\s*[•·▪●◦\uf0b7\uf0a7*-]\s*/;
+/* lines of one cell → items; wrapped lines are joined, bullets and A. / 1. markers start a new item */
+function cellItems(s,wrapped){
+  const ls=String(s??'').split('\n').map(flat).filter(Boolean), mark=l=>BULLET.test(l)||/^([A-H]|\d{1,2})\.(\s|(?=[A-Z]))/.test(l), any=ls.some(mark), out=[];
+  for(const l of ls){if(out.length&&!mark(l)&&(wrapped||any)&&(any||wrapped)) out[out.length-1]+=' '+l;else out.push(l)}
+  return out.map(l=>flat(l.replace(BULLET,''))).filter(Boolean);
+}
+/* ---------- Word ---------- */
+async function readDocx(buf){
+  const zip=await JSZip.loadAsync(buf),f=zip.file('word/document.xml');if(!f)throw new Error('This Word file could not be opened.');
+  const doc=new DOMParser().parseFromString((await f.async('string')).replace(/^\uFEFF/,''),'application/xml'),NS='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+  const kids=(n,t)=>[...n.childNodes].filter(x=>x.localName===t), at=(n,a)=>n.getAttributeNS(NS,a)||n.getAttribute('w:'+a);
+  const ptxt=p=>{let s='';const go=n=>{for(const c of n.childNodes){if(c.localName==='t')s+=c.textContent;else if(c.localName==='tab')s+=' ';else if(c.localName==='br')s+='\n';else if(c.localName!=='del'&&c.localName!=='pPr'&&c.localName!=='rPr')go(c)}};go(p);
+    const num=p.getElementsByTagNameNS(NS,'numPr').length;return num&&s.trim()?'• '+s:s};
+  const body=doc.getElementsByTagNameNS(NS,'body')[0],tables=[],text=[];
+  const walk=n=>{for(const c of n.childNodes){if(c.localName==='p')text.push(...ptxt(c).split('\n'));else if(c.localName==='tbl')table(c);else if(c.localName==='sdt'||c.localName==='sdtContent')walk(c)}};
+  const table=t=>{const rows=[];
+    for(const tr of kids(t,'tr')){const r=[],prev=rows[rows.length-1];
+      for(const tc of kids(tr,'tc')){const pr=kids(tc,'tcPr')[0],gs=pr&&kids(pr,'gridSpan')[0],vm=pr&&kids(pr,'vMerge')[0],n=gs?+at(gs,'val')||1:1;
+        let s=[...tc.getElementsByTagNameNS(NS,'p')].map(ptxt).filter(x=>x.trim()).join('\n');
+        if(vm&&at(vm,'val')!=='restart'&&prev) s=prev[r.length]||s;
+        r.push(s);for(let k=1;k<n;k++)r.push('')}
+      rows.push(r)}
+    tables.push({name:'Table '+(tables.length+1),rows})};
+  walk(body);return {tables,text:text.map(flat).filter(Boolean)};
+}
+/* ---------- Excel ---------- */
+async function readXlsx(buf){
+  if(!window.XLSX) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
+  const wb=XLSX.read(buf,{type:'array'});
+  const tables=wb.SheetNames.map(n=>{const ws=wb.Sheets[n],rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:false,blankrows:true}).map(r=>r.map(String));
+    const o=ws['!ref']?XLSX.utils.decode_range(ws['!ref']).s:{r:0,c:0};
+    for(const m of ws['!merges']||[]) if(m.e.r>m.s.r){const v=(rows[m.s.r-o.r]||[])[m.s.c-o.c];if(v)for(let r=m.s.r+1;r<=m.e.r;r++)if(rows[r-o.r])rows[r-o.r][m.s.c-o.c]=v}
+    return {name:n,rows}}).filter(t=>t.rows.some(r=>r.some(c=>flat(c))));
+  const text=tables.flatMap(t=>t.rows.slice(0,8).map(r=>flat(r.join(' ')))).filter(Boolean);
+  return {tables,text};
+}
+/* ---------- PDF: rebuild the tables from the ruled lines on the page ---------- */
+function pdfTables(items,segs){
+  const uniq=a=>{const o=[];a.sort((x,y)=>x-y).forEach(v=>{if(!o.length||v-o[o.length-1]>3)o.push(v)});return o};
+  const V=segs.filter(s=>Math.abs(s.x1-s.x0)<=2.2&&Math.abs(s.y1-s.y0)>4).map(s=>({x:(s.x0+s.x1)/2,a:Math.min(s.y0,s.y1),b:Math.max(s.y0,s.y1)}));
+  const Hh=segs.filter(s=>Math.abs(s.y1-s.y0)<=2.2&&Math.abs(s.x1-s.x0)>4).map(s=>({y:(s.y0+s.y1)/2,a:Math.min(s.x0,s.x1),b:Math.max(s.x0,s.x1)}));
+  if(V.length<2||Hh.length<2) return {tables:[],rest:items};
+  // separate tables: group rulings that touch vertically
+  const ys0=uniq(Hh.map(h=>h.y).concat(V.flatMap(v=>[v.a,v.b]))),bands=[];
+  for(let i=0;i+1<ys0.length;i++){const m=(ys0[i]+ys0[i+1])/2;if(V.some(v=>v.a<=m&&v.b>=m)){const l=bands[bands.length-1];if(l&&Math.abs(l.b-ys0[i])<1)l.b=ys0[i+1];else bands.push({a:ys0[i],b:ys0[i+1]})}}
+  const used=new Set(),tables=[];
+  for(const B of bands.reverse()){
+    const vs=V.filter(v=>v.b>B.a+1&&v.a<B.b-1),hs=Hh.filter(h=>h.y>B.a-3&&h.y<B.b+3),xs=uniq(vs.map(v=>v.x)),ys=uniq(hs.map(h=>h.y)).reverse();
+    if(xs.length<3||ys.length<2) continue;
+    const nr=ys.length-1,nc=xs.length-1,id=Array.from({length:nr*nc},(_,i)=>i),find=i=>{while(id[i]!==i)i=id[i]=id[id[i]];return i},join=(a,b)=>{a=find(a);b=find(b);if(a!==b)id[Math.max(a,b)]=Math.min(a,b)};
+    for(let r=0;r<nr;r++)for(let c=0;c<nc;c++){const my=(ys[r]+ys[r+1])/2,mx=(xs[c]+xs[c+1])/2;
+      if(c+1<nc&&!vs.some(v=>Math.abs(v.x-xs[c+1])<=3.2&&v.a<=my&&v.b>=my)) join(r*nc+c,r*nc+c+1);
+      const w=xs[c+1]-xs[c],line=f=>hs.some(h=>Math.abs(h.y-ys[r+1])<=3.2&&h.a<=xs[c]+w*f&&h.b>=xs[c]+w*f);
+      if(r+1<nr&&!(line(.06)&&line(.5)&&line(.94))) join(r*nc+c,(r+1)*nc+c)}
+    const cells={};
+    for(const it of items){if(!it.str||!it.str.trim())continue;const x=it.x+Math.min(it.w/2,4),y=it.y+it.h*.3;if(y>ys[0]||y<ys[nr]||x<xs[0]||x>xs[nc])continue;
+      let r=0;while(r<nr-1&&y<ys[r+1])r++;let c=0;while(c<nc-1&&x>xs[c+1])c++;used.add(it);(cells[find(r*nc+c)]=cells[find(r*nc+c)]||[]).push(it)}
+    const txt={};for(const k in cells) txt[k]=joinItems(cells[k]);
+    const rows=[];for(let r=0;r<nr;r++){const seen=new Set(),row=[];for(let c=0;c<nc;c++){const k=find(r*nc+c);row.push(seen.has(k)?'':txt[k]||'');seen.add(k)}rows.push(row)}
+    tables.push({rows:rows.filter(r=>r.some(Boolean)),xs});
+  }
+  return {tables,rest:items.filter(i=>!used.has(i))};
+}
+function joinItems(a){
+  const ls=[];a.slice().sort((p,q)=>q.y-p.y||p.x-q.x).forEach(i=>{const l=ls.find(l=>Math.abs(l.y-i.y)<Math.max(2.5,i.h*.45));if(l)l.i.push(i);else ls.push({y:i.y,i:[i]})});
+  return ls.sort((p,q)=>q.y-p.y).map(l=>{let s='',e=null;l.i.sort((p,q)=>p.x-q.x).forEach(i=>{if(e!==null&&i.x-e>1.2&&!/\s$/.test(s))s+=' ';s+=i.str;e=i.x+i.w});return flat(s)}).filter(Boolean).join('\n');
+}
+async function pageSegs(pg){
+  const L=await pg.getOperatorList(),O=pdfjsLib.OPS,segs=[];let m=[1,0,0,1,0,0];const st=[];
+  const mul=(a,b)=>[a[0]*b[0]+a[2]*b[1],a[1]*b[0]+a[3]*b[1],a[0]*b[2]+a[2]*b[3],a[1]*b[2]+a[3]*b[3],a[0]*b[4]+a[2]*b[5]+a[4],a[1]*b[4]+a[3]*b[5]+a[5]],P=(x,y)=>[m[0]*x+m[2]*y+m[4],m[1]*x+m[3]*y+m[5]];
+  let path=[];
+  const add=(x0,y0,x1,y1,rect)=>{const a=P(x0,y0),b=P(x1,y1);path.push({x0:a[0],y0:a[1],x1:b[0],y1:b[1],rect})};
+  const flush=stroke=>{for(const s of path){const w=Math.abs(s.x1-s.x0),h=Math.abs(s.y1-s.y0);
+      if(!s.rect||w<=2.2||h<=2.2) segs.push(s);
+      else if(stroke){segs.push({x0:s.x0,y0:s.y0,x1:s.x1,y1:s.y0},{x0:s.x0,y0:s.y1,x1:s.x1,y1:s.y1},{x0:s.x0,y0:s.y0,x1:s.x0,y1:s.y1},{x0:s.x1,y0:s.y0,x1:s.x1,y1:s.y1})}}path=[]};
+  L.fnArray.forEach((f,i)=>{const a=L.argsArray[i];
+    if(f===O.save)st.push(m);else if(f===O.restore)m=st.pop()||m;else if(f===O.transform)m=mul(m,a);
+    else if(f===O.constructPath){const [ops,ar]=a;let k=0,cx=0,cy=0;for(const o of ops){
+      if(o===O.rectangle){const [x,y,w,h]=ar.slice(k,k+4);k+=4;add(x,y,x+w,y+h,true)}
+      else if(o===O.moveTo){cx=ar[k++];cy=ar[k++]}
+      else if(o===O.lineTo){const x=ar[k++],y=ar[k++];add(cx,cy,x,y);cx=x;cy=y}
+      else if(o===O.curveTo){k+=6}else if(o===O.curveTo2||o===O.curveTo3){k+=4}}}
+    else if([O.stroke,O.closeStroke,O.fillStroke,O.eoFillStroke,O.closeFillStroke,O.closeEOFillStroke].includes(f))flush(true);
+    else if([O.fill,O.eoFill].includes(f))flush(false);
+    else if(f===O.endPath)path=[];
+  });
+  return segs;
+}
+async function readPdf(buf){
+  await loadPdfJs();
+  const doc=await pdfjsLib.getDocument({data:new Uint8Array(buf)}).promise,tables=[],text=[];let chars=0;
+  for(let p=1;p<=doc.numPages;p++){const pg=await doc.getPage(p),tc=await pg.getTextContent(),items=tc.items.map(i=>({str:i.str,x:i.transform[4],y:i.transform[5],w:i.width,h:i.height||Math.abs(i.transform[3])}));
+    chars+=items.reduce((a,i)=>a+i.str.length,0);
+    const R=pdfTables(items,await pageSegs(pg));text.push(...joinItems(R.rest.filter(i=>i.str.trim())).split('\n'));
+    R.tables.forEach((t,i)=>{const l=tables[tables.length-1];
+      // a table that runs over the page keeps its columns
+      if(l&&(i===0?l.page===p-1&&l.last:l.page===p)&&Math.abs(t.xs[0]-l.xs[0])<14&&Math.abs(t.xs[t.xs.length-1]-l.xs[l.xs.length-1])<14){
+        // columns can shift a little from page to page: place each one by its middle
+        const to=t.xs.slice(0,-1).map((x,k)=>{const m=(x+t.xs[k+1])/2;let c=0;while(c<l.xs.length-2&&m>l.xs[c+1])c++;return c});
+        l.rows.push(...t.rows.map(r=>{const o=l.xs.slice(1).map(()=>'');r.forEach((v,k)=>{if(v)o[to[k]]=o[to[k]]?o[to[k]]+'\n'+v:v});return o}));l.page=p;l.last=i===R.tables.length-1}
+      else tables.push({name:'Page '+p+(R.tables.length>1?', table '+(i+1):''),rows:t.rows,xs:t.xs,page:p,last:i===R.tables.length-1})});
+  }
+  if(chars<80) throw new Error('This PDF is a scanned picture, so the text cannot be read. Use the AI option below.');
+  return {tables:tables.map(({name,rows})=>({name,rows,wrapped:true})),text:text.map(flat).filter(Boolean)};
+}
+async function readSOWFile(file){
+  const ext=file.name.split('.').pop().toLowerCase(),buf=await file.arrayBuffer();
+  if(ext==='docx') return readDocx(buf);
+  if(['xlsx','xls','csv'].includes(ext)) return readXlsx(buf);
+  if(ext==='pdf') return readPdf(buf);
+  if(ext==='doc') throw new Error('This is an old Word file (.doc). Open it in Word, choose Save As, pick Word Document (.docx), then upload it again.');
+  throw new Error('Upload a Word (.docx), PDF or Excel file.');
+}
+/* ---------- which row is the header, which column is what ---------- */
+function headerRow(rows){let best=-1,sc=1;rows.slice(0,14).forEach((r,i)=>{const s=new Set();r.forEach(c=>{const h=flat(c);if(h&&h.length<110)for(const k in COLRE)if(COLRE[k].test(h)){s.add(k);break}});if(s.size>sc){sc=s.size;best=i}});return best}
+function colMap(hdr,rows){
+  const m={},used=new Set();
+  for(const k of ['week','dates','topic','sub','det','strat','no']){const i=hdr.findIndex((h,j)=>flat(h)&&!used.has(j)&&COLRE[k].test(flat(h)));m[k]=i;if(i>=0)used.add(i)}
+  if(m.topic<0&&m.no>=0){m.topic=m.no;m.no=-1}
+  return m;
+}
+function tableScore(t){const h=headerRow(t.rows);if(h<0)return -1;const m=colMap(t.rows[h]);return (m.week>=0||m.dates>=0?1:0)*(m.topic>=0?1:0)*(t.rows.length-h)}
+/* ---------- table → teaching weeks ---------- */
+function nWeeks(wk){
+  const s=flat(wk);let m=s.match(/(?:week|minggu)s?\s*(\d+)\s*(?:[-–&,]|to)\s*(\d+)/i)||s.match(/^(\d+)\s*(?:[-–&,]|to)\s*(\d+)$/);
+  if(m){const n=+m[2]-+m[1]+1;if(n>0&&n<12)return n}
+  m=s.match(/(\d+)\s*(weeks?|minggu)\b/i);return m&&+m[1]<20?+m[1]||1:1;
+}
+function convertSOW(t,map,hdr){
+  const G=[],left=[];let head='',cur=null,ended=false;const get=(r,k)=>map[k]>=0?String(r[map[k]]??''):'';
+  const wrap=!!t.wrapped;
+  for(const r of t.rows.slice(hdr+1)){
+    const full=r.map(flat).filter(Boolean);if(!full.length)continue;
+    if(r.filter((c,i)=>i!==map.week&&flat(c)).length&&COLRE.topic.test(flat(get(r,'topic')))&&COLRE.week.test(flat(get(r,'week')||get(r,'dates'))))continue; // header repeated on the next page
+    const wk=flat(get(r,'week')),dt=flat(get(r,'dates')),key=map.dates!==map.week&&wk&&dt?wk+'|'+dt:wk||dt;
+    const cells=r.map((c,i)=>[i,flat(c)]).filter(([i,c])=>c&&i!==map.week&&i!==map.dates),single=cells.length===1;
+    if(!key){
+      if(single||/^(topi[ck]|unit|chapter|bab|part)\s*\d/i.test(full[0])){
+        const x=flat(cells.length?cells[0][1]:full[0]).replace(/total hours?:.*$/i,'').trim();
+        if(OLDBREAK.test(x)){left.push(x);continue}
+        if(cur&&cells.length&&cells[0][0]!==0&&cells[0][0]!==map.no){cur.rows.push({topic:'',sub:get(r,'sub'),det:get(r,'det'),strat:get(r,'strat'),no:''});continue}
+        if(x)head=x;continue}
+      if(OLDBREAK.test(flat(get(r,'topic')))&&!flat(get(r,'sub'))){left.push(flat(get(r,'topic')));continue}
+      if(cur)cur.rows.push({topic:get(r,'topic'),sub:get(r,'sub'),det:get(r,'det'),strat:get(r,'strat'),no:flat(get(r,'no'))});
+      else left.push(full.join(' — ').slice(0,120));
+      continue}
+    const body=cells.map(c=>c[1]).join(' '),onlyKey=!cells.length;
+    if((single||onlyKey||!flat(get(r,'topic')))&&OLDBREAK.test(body||key)){left.push((body||'')+(dt||wk?` (${flat(dt||wk)})`:''));cur=null;if(ended)break;continue}
+    if(onlyKey)continue;
+    if(OLDBREAK.test(flat(get(r,'topic')))&&flat(get(r,'topic')).length<60&&!flat(get(r,'sub'))){left.push(flat(get(r,'topic'))+(dt||wk?` (${dt||wk})`:''));cur=null;if(ended)break;continue}
+    if(ended&&!OLDEXAM.test(body))break; // notes under the table
+    if(/^\d{1,3}\s*%$/.test(key)||/^\d{1,2}[-\/\s][A-Za-z]{3,9}[-\/\s]\d{2,4}$/.test(flat(get(r,'topic'))))continue;
+    if(OLDEXAM.test(body)&&!/review|revision|paper|question|reflection|practi[cs]e|prepar|clinic|\bIB\b/i.test(body)&&(single||!flat(get(r,'sub'))))ended=true;
+    // a milestone such as "31 JAN 2026 | SUBMISSION OF FINAL IA": a date, not a teaching week
+    const oneDay=single&&map.week===Math.max(map.week,0)&&!/week|minggu|[-–]/i.test(key)&&/^\d{1,2}[\s\/][A-Za-z\d]/.test(key);
+    if(oneDay&&G.length){G[G.length-1].note=[G[G.length-1].note,`${body} (was ${key})`].filter(Boolean).join('; ');continue}
+    if(!cur||cur.key!==key){cur={key,n:nWeeks(wk||''),head,rows:[]};G.push(cur)}
+    cur.rows.push(single&&map.topic>=0&&!flat(get(r,'topic'))?{topic:cells[0][1],sub:'',det:'',strat:'',no:''}:{topic:get(r,'topic'),sub:get(r,'sub'),det:get(r,'det'),strat:get(r,'strat'),no:flat(get(r,'no'))});
+  }
+  const units=[];let prevTopic='';
+  for(const g of G){
+    // topics of this group, in order; the same topic over several rows is one topic
+    const T=[];
+    for(const r of g.rows){
+      let ls=cellItems(r.topic,false),tp=flat(ls.join(wrap?' ':'; ')),extra='';
+      const cut=tp.search(/[\s;]+(Explores?|Introduces?|Preparing for|Relevant content)\b/);if(cut>5){extra=flat(tp.slice(cut)).replace(/^;\s*/,'');tp=tp.slice(0,cut)}
+      if(tp&&/^[\d.\/\s]+$/.test(tp)) tp='';
+      if(T.length&&/^[a-z]|^Relevant content/.test(tp)) tp=''; // the rest of a long topic cell
+      const L=T[T.length-1];let e=L&&(!tp||L.raw===tp)?L:null;
+      if(!e){if(!tp&&prevTopic&&!g.head)tp=prevTopic;e={raw:tp,topic:tp||g.head||'Topic',no:/^\d+(\.\d+)*$/.test(r.no)&&!tp.startsWith(r.no)?r.no:'',items:[],strat:[]};T.push(e)}
+      if(tp)prevTopic=tp;
+      const sub=cellItems(r.sub,wrap),det=cellItems(r.det,wrap).map(x=>x.replace(/^\d{1,2}\.\s*/,''));
+      if(extra&&!e.items.some(i=>i.extra)) e.items.push({sub:[],det:[],extra});
+      if(sub.length||det.length){const l=e.items[e.items.length-1];const k=sub.join('|');if(l&&!l.extra&&l.k===k){det.forEach(d=>l.det.includes(d)||l.det.push(d))}else e.items.push({k,sub,det})}
+      cellItems(r.strat,wrap).forEach(s=>e.strat.includes(s)||e.strat.push(s));
+    }
+    const mk=(topic,items,strat)=>({topic,sub:[...new Set(items.flatMap(i=>i.sub))].join('; '),det:[...new Set(items.flatMap(i=>i.det))],strat:strat.join('; '),note:'',exam:OLDEXAM.test(topic)&&!/review|revision|paper|question|reflection|practi[cs]e|prepar|clinic/i.test(topic)&&!/\bIB\b/i.test(topic)});
+    const from=units.length;
+    if(map.sub<0&&g.head&&T.length&&!(T.length===1&&/exam|kuiz|quiz|test|revision|hafazan|peperiksaan/i.test(T[0].topic))){
+      // list of numbered contents under a heading: heading is the topic, contents are the sub-topics
+      for(let w=0;w<g.n;w++){const a=T.slice(Math.floor(w*T.length/g.n),Math.floor((w+1)*T.length/g.n)||1);units.push(mk(g.head,a.map(x=>({sub:[(x.no?x.no+' ':'')+x.topic],det:x.items.flatMap(i=>i.det)})),[...new Set(a.flatMap(x=>x.strat))]))}
+    } else if(T.length>g.n){
+      for(let w=0;w<g.n;w++){const a=T.slice(Math.floor(w*T.length/g.n),Math.floor((w+1)*T.length/g.n));units.push(mk(a.map(x=>x.topic).join(' / '),a.flatMap(x=>x.items),[...new Set(a.flatMap(x=>x.strat))]))}
+    } else {
+      const w=T.map(()=>1);for(let k=g.n-T.length;k>0;k--){let b=0;T.forEach((x,i)=>{if(x.items.length/w[i]>T[b].items.length/w[b])b=i});w[b]++}
+      T.forEach((x,i)=>{const it=x.items.filter(y=>!y.extra);for(let k=0;k<w[i];k++){const a=Math.floor(k*it.length/w[i]),b=Math.floor((k+1)*it.length/w[i]);const part=it.length>=w[i]?it.slice(a,b):it.length?[splitItem(it,k,w[i])]:[];units.push(mk(x.topic,part,x.strat))}})
+    }
+    if(units.length>from&&g.note) units[units.length-1].note=g.note;
+  }
+  return {units,left};
+}
+/* fewer sub-topic rows than weeks: share the lines out, or repeat when there is only one */
+function splitItem(it,k,n){const s=it.flatMap(i=>i.sub),d=it.flatMap(i=>i.det),cut=a=>a.length>=n?a.slice(Math.floor(k*a.length/n),Math.floor((k+1)*a.length/n)):a.length?[a[Math.floor(k*a.length/n)]]:[];return {sub:cut(s),det:cut(d)}}
+/* ---------- course details outside the table ---------- */
+function sowMeta(name,R){
+  const all=[name.replace(/[_-]/g,' ')].concat(R.text,R.tables.flatMap(t=>t.rows.slice(0,8).map(r=>flat(r.join(' '))))).join(' \n ').toUpperCase(),out={};
+  const ALT={'DIGITAL SOCIETY':/DIGITAL SOCIETY/,'BUSINESS MANAGEMENT':/BUSINESS MANAGEMENT/,'ECONOMICS':/\bECONOMICS?\b/,'BIOLOGY':/\bBIOLOGY\b/,'CHEMISTRY':/\bCHEMISTRY\b/,'PHYSICS':/\bPHYSICS\b/,'ENVIRONMENTAL SYSTEMS AND SOCIETIES':/ENVIRONMENTAL SYSTEMS/,'MATHEMATICS: ANALYSIS AND APPROACHES':/ANALYSIS AND APPROACHES|\bMATH\w* AA\b/,'MATHEMATICS: APPLICATIONS AND INTERPRETATION':/APPLICATIONS? AND INTERPRETATION|\bMATH\w* AI\b/,'ENGLISH B':/\bENGLISH B\b/,'MALAY A: LITERATURE':/\bMALAY A\b/};
+  let bi=1e9;for(const k in ALT){const i=all.search(ALT[k]);if(i>=0&&i<bi){bi=i;out.ib=k}}
+  const m=all.match(/\bSEM(?:ESTER)?\.?\s*([1-4])\b/);if(m)out.semester=m[1];
+  const top=all.slice(0,900);out.level=/\bHL\b/.test(top)&&!/\bSL\b/.test(top)?'HL':/\bSL\b/.test(top)?'SL':'';
+  const y=all.match(/\b(20[2-3]\d)\b/);if(y)out.year=y[1];
+  const ro=R.text.map(l=>l.match(/^ROOM\s*:\s*(.+)$/i)).find(Boolean);if(ro)out.room=ro[1].trim();
+  const H=[['evaluation',/^(\d+\.?\s*)?method of evaluation|^(\d+\.?\s*)?assessment\s*:?$/i],['skip',/^(\d+\.?\s*)?teaching methodology|^(\d+\.?\s*)?(prepared|checked|verified|approved) by|^course learning outcomes?/i],['refs',/^(\d+\.?\s*)?text\s?books?/i],['resources',/^(\d+\.?\s*)?useful resources?/i]];
+  let at='';const src=R.text;
+  for(const l0 of src){const l=flat(l0.replace(BULLET,''));const h=H.find(([,re])=>re.test(l)&&l.length<60);if(h){at=h[0];continue}
+    if(!at||at==='skip'||!l||/^\d{1,3}$/.test(l)||l==='—')continue;const a=out[at]=out[at]||[],x=l.replace(/^\d+(\.\d+)*\.?\s+/,'');
+    if(a.length&&!/^\d+[\.\s]/.test(l)&&at==='refs'&&(/[,;(&]$/.test(a[a.length-1])||/^[a-z]/.test(x)))a[a.length-1]+=' '+x;else x.split(/\s(?=\d{1,2}\.\d{1,2}\s)/).forEach(y=>{if(a.length<14)a.push(y.replace(/^\d+(\.\d+)*\.?\s+/,''))})}
+  // a course-information table: label in one cell, content in the next
+  for(const t of R.tables)for(const r of t.rows){const c=r.filter(x=>flat(x)),i=c.findIndex(x=>/^text\s?books?/i.test(flat(x)));if(i>=0&&c[i+1]&&c.length<5)out.refs=cellItems(c[i+1],t.wrapped).map(x=>x.replace(/^\d+\.\s*/,''))}
+  if(out.evaluation)out.evaluation=out.evaluation.filter(x=>x.length<200&&/%/.test(x));
+  return out;
+}
+/* ---------- put the old weeks onto the new term ---------- */
+const newTeach=term=>term.weeks.filter(w=>w.week);
+const hasExam=term=>term.weeks.some(w=>w.special&&OLDEXAM.test(w.special));
+const joinUnits=(a,b)=>{const base=s=>s.replace(/\s*\(\d+\)$/,''),same=base(a.topic)===base(b.topic),u=(x,y)=>[...new Set(x.concat(y).filter(Boolean))];
+  return {topic:same?base(a.topic):a.topic+' / '+b.topic,sub:u(String(a.sub).split(/;\s*/),String(b.sub).split(/;\s*/)).join('; '),det:u(a.det||[],b.det||[]),tlo:u(a.tlo||[],b.tlo||[]),strat:u(String(a.strat||'').split(/;\s*/),String(b.strat||'').split(/;\s*/)).join('; '),note:u([a.note],[b.note]).join('; '),old:u([].concat(a.old||[]),[].concat(b.old||[]))}};
+/* shorten to n weeks: join weeks that only repeat a label (IRP, IB exam) first, then revision weeks, then weeks of the same topic, then the lightest neighbours */
+function fitUnits(units,n){
+  const U=units.map(u=>({...u})),wt=u=>u.topic.length+String(u.sub).length+(u.det||[]).join('').length,base=s=>s.replace(/\s*\(\d+\)$/,'').toLowerCase();
+  while(U.length>n&&U.length>1){let bi=0,bs=1e9;for(let i=0;i+1<U.length;i++){const a=U[i],b=U[i+1],same=base(a.topic)===base(b.topic),bare=same&&!a.sub&&!b.sub&&!(a.det||[]).length,rv=same&&/revision|review/i.test(a.topic),len=(a.old||[1]).length+(b.old||[1]).length,
+    s=(a.added&&b.added?-1e5:bare?0:rv?600:same?1e4:1e5)+wt(a)+wt(b)+len*500;if(s<bs){bs=s;bi=i}}
+    U.splice(bi,2,joinUnits(U[bi],U[bi+1]))}
+  return U;
+}
+/* line the old weeks up with the new term: drop the final exam when the calendar already has it, and put extra weeks before the exam */
+function prepUnits(units,term,sem){
+  const U=units.filter(u=>!(u.exam&&hasExam(term))).map(u=>({...u})),n=newTeach(term).length;
+  let at=U.length;while(at>0&&OLDEXAM.test(U[at-1].topic)&&!/review|revision|practi/i.test(U[at-1].topic))at--;
+  while(U.length<n) U.splice(at,0,{topic:+sem===4?'Revision for the IB examination':'Revision',sub:'Revision and past-paper practice',det:[],strat:'',note:'',added:true});
+  return U;
+}
+function unitRows(units,term,sem){
+  const q=units.slice();
+  return term.weeks.map(w=>{if(w.special)return {special:w.special,mula:w.mula};
+    const u=q.shift()||{topic:+sem===4?'Revision for the IB examination':'Revision',sub:'Revision and past-paper practice'};
+    return {week:w.week,mula:w.mula,topic:u.topic,sub:u.sub||'',tlo:u.tlo||[],det:u.det||[],strat:u.strat||'',remark:[w.remark,u.note].filter(Boolean).join('; '),note:u.note||''}});
+}
+function rowUnits(rows){return rows.filter(r=>r.week).map(r=>({topic:r.topic,sub:r.sub==='(continued)'?'':r.sub,tlo:r.tlo||[],det:r.det||[],strat:r.strat||'',note:r.note||'',old:[r.week]}))}
+function oldSowPrompt(subject){return `I am attaching the scheme of work for ${subject||'my subject'} from an earlier semester at Kolej MARA Banting.
+Copy it into ONE Markdown table and nothing else:
+
+| Weeks | Topic | Sub-topics | Supporting details |
+
+Rules:
+- One row per topic block, in the same order as the document. "Weeks" is how many teaching weeks it takes, for example 1 or 3.
+- Leave out semester breaks, public holidays, action week and independent learning week.
+- Keep revision, IA and IB exam weeks.
+- Separate several sub-topics or details with semicolons.
+- Copy the wording from the document. Leave a cell empty if the document has nothing for it.`}
+
 /* ================= API (Apps Script) or preview mock ================= */
 let TOKEN = LS.get('token', null);
 async function api(action, payload={}){
@@ -855,8 +1126,8 @@ async function vHome(){
    <p class="lead">One place for every subject at Kolej MARA Banting. Build the semester's scheme of work from the syllabus and the KMB Calendar, then turn it into weekly lesson plans in a few clicks.</p>
    <div class="duo">
     <div class="feat">${ICON_SOW}<div><h2>Scheme of Work Generator</h2><p>For Subject Coordinators. Year 1 or Year 2, any programme.</p></div>
-     <ol><li><b>Syllabus</b>List every topic with AI help</li><li><b>Allocate</b>Semester and weeks for each topic</li><li><b>Publish</b>Weeks and breaks from KMB Calendar</li></ol>
-     <div class="cta"><button class="btn amb" data-go="sow">Create a scheme of work</button><span class="who2">Saved by department and unit</span></div></div>
+     <ol><li><b>Update</b>Upload last semester's file, get this year's dates</li><li><b>Or create</b>Start from the IB syllabus topics</li><li><b>Publish</b>Weeks and breaks from the KMB Calendar</li></ol>
+     <div class="cta"><button class="btn amb" data-go="sow">Start a scheme of work</button><span class="who2">Saved by department and unit</span></div></div>
     <div class="feat">${ICON_LP}<div><h2>Lesson Plan Generator</h2><p>For every lecturer. Your scheme of work plus your own timetable.</p></div>
      <ol><li><b>Choose</b>The scheme of work you teach from</li><li><b>Timetable</b>Upload once, dates fill in</li><li><b>Complete</b>Send to Claude, ChatGPT, Gemini or Copilot</li></ol>
      <div class="cta"><button class="btn amb" data-go="lp">Generate a lesson plan</button><span class="who2">Copy into OneNote or Word</span></div></div>
@@ -890,12 +1161,13 @@ function sowCard(s){
   return `<div class="sowc"><div style="display:flex;justify-content:space-between;gap:8px"><b class="t">${esc(s.subject)}</b><span class="pill ${s.programme==='FET'?'fet':'ib'}">${esc(s.programme)}</span></div>
    <div><b>Year ${esc(s.year)} · Semester ${esc(s.semester)}</b> · ${esc(s.termLabel)}</div>
    <div class="meta">${s.weeks} teaching weeks${s.batch?' · Batch '+esc(s.batch):''}<br>${esc(s.coordinatorName)} · ${esc(String(s.publishedAt).slice(0,10))}</div>
-   <div class="acts"><button class="btn sm" data-sv="${esc(s.id)}">View</button><button class="btn sm" data-sw="${esc(s.id)}">Word</button>${s.programme==='FET'?'':`<button class="btn sm pri" data-su="${esc(s.id)}">Use for lesson plan</button>`}${mine?`<button class="btn sm ghost" data-se="${esc(s.id)}">Edit</button>`:''}</div></div>`;
+   <div class="acts"><button class="btn sm" data-sv="${esc(s.id)}">View</button><button class="btn sm" data-sw="${esc(s.id)}">Word</button>${s.programme==='FET'?'':`<button class="btn sm pri" data-su="${esc(s.id)}">Use for lesson plan</button>`}${mine?`<button class="btn sm ghost" data-se="${esc(s.id)}">Edit</button>`:''}<button class="btn sm ghost" data-sn="${esc(s.id)}">Use for a new term</button></div></div>`;
 }
 function bindSowCards(root){
   root.querySelectorAll('[data-sv]').forEach(b=>b.onclick=()=>{L={sowId:b.dataset.sv};go('sowview')});
   root.querySelectorAll('[data-sw]').forEach(b=>b.onclick=()=>run(b,async()=>{const s=await api('getSOW',{id:b.dataset.sw});await sowDocx(s,subjOf(s.subject))}));
   root.querySelectorAll('[data-su]').forEach(b=>b.onclick=()=>run(b,async()=>{await startLP(b.dataset.su)}));
+  root.querySelectorAll('[data-sn]').forEach(b=>b.onclick=()=>run(b,async()=>{await updateFromLibrary(b.dataset.sn)}));
   root.querySelectorAll('[data-se]').forEach(b=>b.onclick=()=>run(b,async()=>{await editSOW(b.dataset.se)}));
 }
 
@@ -907,11 +1179,12 @@ async function vSowView(){
     $('#view').innerHTML=`<a href="#home" class="crumb" data-go="home">← Library</a>
     <div class="ptitle"><h2>${esc(s.subject)}</h2><span class="pill ${s.programme==='FET'?'fet':'ib'}">${esc(s.programme)}</span></div>
     <p class="mute" style="margin-top:-8px">${esc(s.department)} · ${esc(s.unit)} · Year ${esc(s.year)} · Semester ${esc(s.semester)} · ${esc(s.termLabel)}${s.batch?' · Batch '+esc(s.batch):''} · Subject Coordinator: ${esc(s.coordinatorName)}</p>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"><button class="btn" id="sw">Download Word</button>${s.programme==='FET'?'':'<button class="btn pri" id="su">Use for lesson plan</button>'}${mine?'<button class="btn ghost" id="se">Edit</button><button class="btn ghost" id="sd">Delete</button>':''}</div>
-    <div class="scroll"><table class="stack"><thead><tr><th>Week</th><th>Dates</th><th>Topic</th><th>Sub-topic</th><th>Topic Learning Outcomes</th></tr></thead><tbody>
-    ${s.rows.map(r=>r.special?`<tr class="special"><td>—</td><td>${wkDates(r)}</td><td colspan="3">${esc(r.special)}</td></tr>`:`<tr><td>${r.week}</td><td>${wkDates(r)}${r.remark?`<div class="sm" style="color:var(--terra)">${esc(r.remark)}</div>`:''}</td><td><b>${esc(r.topic)}</b></td><td>${esc(r.sub)}</td><td>${(r.tlo||[]).map((t,i)=>`${i+1}. ${esc(t)}`).join('<br>')||'<span class="mute">—</span>'}</td></tr>`).join('')}</tbody></table></div>`;
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"><button class="btn" id="sw">Download Word</button>${s.programme==='FET'?'':'<button class="btn pri" id="su">Use for lesson plan</button>'}${mine?'<button class="btn ghost" id="sn">Use for a new term</button><button class="btn ghost" id="se">Edit</button><button class="btn ghost" id="sd">Delete</button>':''}</div>
+    <div class="scroll"><table class="stack"><thead><tr><th>Week</th><th>Dates</th><th>Topic</th><th>Sub-topic</th><th>${s.rows.some(r=>(r.det||[]).length)?'Supporting details and outcomes':'Topic Learning Outcomes'}</th></tr></thead><tbody>
+    ${s.rows.map(r=>r.special?`<tr class="special"><td>—</td><td>${wkDates(r)}</td><td colspan="3">${esc(r.special)}</td></tr>`:`<tr><td>${r.week}</td><td>${wkDates(r)}${r.remark?`<div class="sm" style="color:var(--terra)">${esc(r.remark)}</div>`:''}</td><td><b>${esc(r.topic)}</b></td><td>${esc(r.sub)}</td><td>${(r.det||[]).map(t=>`<div>• ${esc(t)}</div>`).join('')}${(r.tlo||[]).map((t,i)=>`${i+1}. ${esc(t)}`).join('<br>')||((r.det||[]).length?'':'<span class="mute">—</span>')}</td></tr>`).join('')}</tbody></table></div>`;
     $('#sw').onclick=()=>sowDocx(s,subj);
     if($('#su')) $('#su').onclick=e=>run(e.target,()=>startLP(s.id));
+    if($('#sn')) $('#sn').onclick=e=>run(e.target,()=>updateFromLibrary(s.id));
     if($('#se')) $('#se').onclick=e=>run(e.target,()=>editSOW(s.id));
     if($('#sd')) $('#sd').onclick=e=>{const b=e.target;if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Tap again to delete';return}run(b,async()=>{await api('deleteSOW',{id:s.id});toast('Deleted.');go('home')})};
   }catch(e){$('#view').innerHTML=`<div class="empty">${esc(e.message)}</div>`}
@@ -934,13 +1207,134 @@ function pickIB(w){const k=w.ib;if(!k)return w;const name=k+' '+w.level,s=S.subj
 async function editSOW(id){
   const s=await api('getSOW',{id}), subj=subjOf(s.subject), syl=await api('getSyllabus',{subject:s.subject});
   const i=infoOf(s),level=i.level||levelOf(s.subject);
-  W=Object.assign({id:s.id,programme:s.programme,department:s.department,unit:s.unit,subject:s.subject,ib:ibKey(s.subject),level,periods:+i.periods||PERIODS[level],topics:syl.topics||[],year:+s.year,termId:s.termId,semester:s.semester,batch:s.batch,teachers:i.teachers||[s.coordinatorName],room:i.room||'',reflect:i.reflect!==false,rev:i.rev??1,last:i.last||3,rows:s.rows},subjFields(subj));
+  W=Object.assign({mode:i.mode||'',units:i.mode?rowUnits(s.rows):null,fit:i.mode?rowUnits(s.rows):null,fitKey:s.termId+'|'+s.semester,id:s.id,programme:s.programme,department:s.department,unit:s.unit,subject:s.subject,ib:ibKey(s.subject),level,periods:+i.periods||PERIODS[level],topics:syl.topics||[],year:+s.year,termId:s.termId,semester:s.semester,batch:s.batch,teachers:i.teachers||[s.coordinatorName],room:i.room||'',reflect:i.reflect!==false,rev:i.rev??1,last:i.last||3,rows:s.rows},subjFields(subj));
   wStep=5;go('sow');
 }
+/* ================= START: UPDATE AN EXISTING SOW, OR CREATE ONE ================= */
+const STEPN={1:'Subject & level',2:'Syllabus topics',3:'Allocate',4:'Calendar',5:'Check & publish',11:'Existing SOW',13:'Fit the weeks'};
+const seqOf=w=>w.mode==='update'?(w.id?[1,4,13,5]:[11,1,4,13,5]):[1,2,3,4,5];
+function vSowStart(){
+  $('#view').innerHTML=`<div class="ptitle"><h2>Scheme of Work Generator</h2><span class="pill">Subject Coordinator</span></div>
+   <p class="mute" style="margin-top:-8px">Do you already have a scheme of work for this subject?</p>
+   <div class="pick2">
+    <button class="pickc main" id="st_upd"><span class="pill ib">Quickest</span><b>Update an existing SOW</b><span>Upload the file from an earlier semester. Your topics stay the same; the weeks, dates and breaks change to the new term in the KMB Calendar.</span><em>Word, PDF or Excel →</em></button>
+    <button class="pickc" id="st_new"><b>Create a new SOW</b><span>Start from the IB syllabus topics, share them across Semesters 1 to 4, and let the system build the weeks.</span><em>From the syllabus →</em></button>
+   </div>`;
+  $('#st_new').onclick=()=>{W=newW();wStep=1;render()};
+  $('#st_upd').onclick=()=>{W=Object.assign(newW(),{mode:'update',units:null,fit:null,out:[]});wStep=11;render()};
+}
+/* ---------- step: read the existing SOW ---------- */
+function bodyOld(){
+  const sc=W.src,ok=W.units&&W.units.length;
+  return `<div class="card"><h3>Upload the existing scheme of work</h3>
+    <p class="sm mute" style="margin-top:0">Word (.docx), PDF or Excel. The file is read on your own device and is not stored.</p>
+    <input type="file" id="o_file" accept=".docx,.doc,.pdf,.xlsx,.xls,.csv">
+    <p class="sm" id="o_msg" style="color:var(--terra);font-weight:600;margin:8px 0 0">${esc(W.srcErr||'')}</p>
+    <div id="o_lib"></div>
+    <details style="margin-top:12px" ${W.srcErr?'open':''}><summary class="sm" style="cursor:pointer">File cannot be read? Use an AI tool</summary><div style="margin-top:10px">
+     <p class="sm mute" style="margin-top:0">Choose an AI tool. The prompt is copied: attach your file there, paste the prompt, then paste the table it gives below.</p>${aiButtons('old')}
+     <textarea id="o_paste" placeholder="Paste the table from the AI here…" style="min-height:80px"></textarea><button class="btn amb" id="o_read" style="width:100%;margin-top:8px">Read the table</button></div></details></div>
+   ${ok?`<div class="card" style="margin-top:14px"><h3>${W.units.length} teaching weeks found</h3><p class="sm mute" style="margin-top:0">${esc(sc.name)}. Check that the topics are right. You can edit the wording later.</p>
+    ${sc.R?`<details style="margin-bottom:10px"><summary class="sm" style="cursor:pointer">Topics in the wrong place? Match the columns</summary><div class="grid2" style="margin-top:8px">
+     ${sc.opts.length>1?`<div><label class="f" for="o_tab">Sheet or table</label><select id="o_tab">${sc.opts.map(i=>`<option value="${i}" ${i===sc.ti?'selected':''}>${esc(sc.R.tables[i].name)} (${sc.R.tables[i].rows.length} rows)</option>`).join('')}</select></div>`:''}
+     ${COLS.map(([k,l])=>`<div><label class="f" for="o_${k}">${l}</label><select id="o_${k}" data-map="${k}"><option value="-1">None</option>${sc.R.tables[sc.ti].rows[sc.hdr].map((h,i)=>`<option value="${i}" ${sc.map[k]===i?'selected':''}>${esc(flat(h).slice(0,60)||'Column '+(i+1))}</option>`).join('')}</select></div>`).join('')}</div></details>`:''}
+    <div class="scroll" style="max-height:440px;overflow-y:auto"><table class="stack"><thead><tr><th>Old week</th><th>Topic</th><th>Sub-topics</th><th>Supporting details</th></tr></thead><tbody>${W.units.map((u,i)=>`<tr><td>${i+1}</td><td><b>${esc(u.topic)}</b>${u.note?`<div class="sm" style="color:var(--terra)">${esc(u.note)}</div>`:''}</td><td>${esc(u.sub)}</td><td class="sm">${(u.det||[]).slice(0,4).map(esc).join('<br>')}${(u.det||[]).length>4?`<br><span class="mute">+${u.det.length-4} more</span>`:''}</td></tr>`).join('')}</tbody></table></div>
+    ${W.out.length?`<p class="sm" style="margin:12px 0 4px"><b>Left out.</b> The new breaks come from the KMB Calendar.</p><div class="chips">${W.out.map((l,i)=>`<span class="pill">${esc(l)} <button class="lnk" data-keep="${i}">Keep as a week</button></span>`).join('')}</div>`:''}</div>`:''}`;
+}
+const sowFields=()=>W.src.meta||{};
+function takeTable(ti,map){
+  const sc=W.src,t=sc.R.tables[ti];sc.ti=ti;sc.hdr=Math.max(0,headerRow(t.rows));sc.map=map||colMap(t.rows[sc.hdr]);
+  const c=convertSOW(t,sc.map,sc.hdr);W.units=c.units.map((u,i)=>({...u,old:[i+1]}));W.out=c.left;W.fit=null;
+}
+/* subject, level, semester, room and course details found in the file */
+function applyMeta(){
+  const m=sowFields();if(m.ib){W.programme='IB';W.ib=m.ib;W.level=m.level||W.level;W.periods=PERIODS[W.level];pickIB(W)}
+  const saved=S.subjects.find(x=>x.subject===W.subject);
+  for(const k of ['evaluation','refs','resources']) if((m[k]||[]).length&&(!saved||!(W[k]||[]).length)) W[k]=m[k];
+  if(m.room) W.room=m.room;
+  if(m.semester){W.semester=m.semester;W.year=+m.semester>2?2:1}
+  W.termId='';
+}
+async function readOld(file){
+  W.srcErr='';$('#o_msg').textContent='Reading the file…';
+  try{
+    const R=await readSOWFile(file),sc=R.tables.map(tableScore),opts=sc.map((v,i)=>[v,i]).filter(([v])=>v>1).map(([,i])=>i);
+    if(!opts.length) throw new Error('No table with weeks and topics was found in this file. Use the AI option below.');
+    W.src={name:file.name,R,opts,meta:sowMeta(file.name,R)};
+    takeTable(opts.reduce((a,b)=>sc[b]>sc[a]?b:a,opts[0]));
+    if(!W.units.length) throw new Error('The table was found, but no teaching weeks could be read. Use the AI option below.');
+    applyMeta();toast(`${W.units.length} teaching weeks read.`);
+  }catch(e){W.units=null;W.srcErr=e.message||String(e)}
+  render();
+}
+function bindOld(V){
+  $('#o_file').onchange=e=>{if(e.target.files[0])readOld(e.target.files[0])};
+  bindAI(V.querySelector('[data-aigroup="old"]'),()=>oldSowPrompt(W.subject));
+  $('#o_read').onclick=()=>{const R=parsePasted($('#o_paste').value);if(!R)return toast('No table recognised in the pasted text.');
+    const rows=R.map(r=>r.map(c=>c.replace(/<br\s*\/?>/gi,';').replace(/;\s*/g,'\n')));
+    W.src={name:'Table from the AI tool',R:{tables:[{name:'AI table',rows}],text:[]},opts:[0],meta:{}};
+    const h=rows[0].map(flat),ix=re=>h.findIndex(x=>re.test(x));
+    takeTable(0,{week:ix(/week/i),dates:-1,no:-1,topic:ix(/^topic/i),sub:ix(/sub/i),det:ix(/support|detail/i),strat:-1});
+    // each row is its own block, even when two rows both say "1"
+    const m=W.src.map;rows.slice(1).forEach((r,i)=>{if(m.week>=0)r[m.week]=`${parseInt(flat(r[m.week]).replace(/\D+/g,' '))||1} weeks #${i+1}`});takeTable(0,m);
+    W.srcErr='';toast(W.units.length+' teaching weeks read.');render()};
+  if($('#o_tab')) $('#o_tab').onchange=e=>{takeTable(+e.target.value);render()};
+  V.querySelectorAll('[data-map]').forEach(s=>s.onchange=()=>{W.src.map[s.dataset.map]=+s.value;takeTable(W.src.ti,W.src.map);render()});
+  V.querySelectorAll('[data-keep]').forEach(b=>b.onclick=()=>{const i=+b.dataset.keep;W.units.push({topic:W.out[i].replace(/\s*\(.*$/,''),sub:'',det:[],strat:'',note:'',old:[]});W.out.splice(i,1);W.fit=null;toast('Added at the end. Move it in "Fit the weeks".',3500);render()});
+  api('listSOW',{}).then(l=>{const el=$('#o_lib');if(!el||!l.length)return;
+    el.innerHTML=`<label class="f" for="o_sel">Or choose one already in this system</label><select id="o_sel"><option value="">Choose a scheme of work</option>${l.map(s=>`<option value="${esc(s.id)}">${esc(s.subject)} · Semester ${esc(s.semester)} · ${esc(s.termLabel)}</option>`).join('')}</select>`;
+    $('#o_sel').onchange=e=>{if(e.target.value)run(null,()=>updateFromLibrary(e.target.value))}}).catch(()=>{});
+}
+/* the first term of the right half of the year that has not ended; January terms are even semesters */
+function termForSem(sem,after){
+  const even=+sem%2===0,today=new Date().toISOString().slice(0,10),T=S.terms.filter(t=>(isoD(t.id).getMonth()<5)===even&&t.id!==after);
+  return (T.find(t=>t.id>(after||'')&&t.weeks[t.weeks.length-1].mula>=today)||T[0]||S.terms[0]||{}).id||'';
+}
+async function updateFromLibrary(id){
+  await ensureCal();
+  const s=await api('getSOW',{id}),i=infoOf(s),level=i.level||levelOf(s.subject);
+  W=Object.assign({mode:'update',id:'',programme:s.programme,department:s.department,unit:s.unit,subject:s.subject,ib:ibKey(s.subject),level,periods:+i.periods||PERIODS[level],topics:null,year:+s.year,semester:String(s.semester),termId:termForSem(s.semester,s.termId),batch:'',teachers:i.teachers||null,room:i.room||'',reflect:true,rev:1,last:3,rows:[],units:rowUnits(s.rows),out:s.rows.filter(r=>r.special).map(r=>r.special),fit:null,src:{name:`${s.subject}, Semester ${s.semester}, ${s.termLabel}`,meta:{}}},subjFields(subjOf(s.subject)));
+  if(W.termId===s.termId) toast('The KMB Calendar has no later term for this semester yet. Choose another term, or add next year’s calendar first.',6000);
+  wStep=4;go('sow');
+}
+async function leaveUpdate(to){
+  if(wStep===11&&!(W.units&&W.units.length)) throw new Error('Upload your scheme of work first.');
+  if(wStep===5&&W.rows.length) W.fit=rowUnits(W.rows);
+  if(to===4){await ensureCal();if(!W.termId){const sem=W.semester;W.termId=termForSem(sem||W.year*2);W.semester=sem||semFor(W.termId,W.year)}}
+  if(to===13||to===5){
+    await ensureCal();const term=S.terms.find(t=>t.id===W.termId);if(!term) throw new Error('Choose the term first.');
+    const key=W.termId+'|'+W.semester;if(!W.fit||W.fitKey!==key){W.fit=prepUnits(W.units,term,W.semester);W.fitKey=key}
+    if(to===5){const n=newTeach(term).length;if(W.fit.length>n){wStep=13;render();throw new Error(`${W.fit.length-n} week${W.fit.length-n>1?'s do':' does'} not fit yet. Merge or remove weeks first.`)}
+      W.rows=unitRows(W.fit,term,W.semester)}
+  }
+}
+/* ---------- step: old weeks on the new calendar ---------- */
+function bodyFit(){
+  const term=S.terms.find(t=>t.id===W.termId),n=newTeach(term).length,o=W.fit.length,add=W.fit.filter(u=>u.added).length,over=o-n;
+  let k=0;const line=(u,i,w)=>`<tr class="${w?'':'over'}"><td>${w?`<b>Week ${w.week}</b><div class="sm mute" style="white-space:nowrap">${wkDates(w)}</div>${w.remark?`<div class="sm" style="color:var(--terra)">${esc(w.remark)}</div>`:''}`:'<b>No week left</b>'}</td>
+     <td><b>${esc(u.topic)}</b>${u.sub?`<div class="sm">${esc(u.sub)}</div>`:''}${u.note?`<div class="sm" style="color:var(--terra)">${esc(u.note)}</div>`:''}</td>
+     <td class="sm mute" style="white-space:nowrap">${u.added?'Added':(u.old||[]).length?'Week '+(u.old.length>1?u.old[0]+'–'+u.old[u.old.length-1]:u.old[0]):'—'}</td>
+     <td><div class="fita"><button class="btn sm" data-fu="${i}" aria-label="Move up" ${i?'':'disabled'}>↑</button> <button class="btn sm" data-fd="${i}" aria-label="Move down" ${i<o-1?'':'disabled'}>↓</button> <button class="btn sm" data-fm="${i}" ${i<o-1?'':'disabled'}>Merge with next</button> <button class="btn sm" data-fa="${i}">+ Week</button> <button class="btn sm ghost" data-fx="${i}" aria-label="Remove">✕</button></div></td></tr>`;
+  const rows=term.weeks.map(w=>{if(w.special)return `<tr class="special"><td style="white-space:nowrap">${wkDates(w)}</td><td colspan="3">${esc(w.special)}</td></tr>`;const i=k++;return i<o?line(W.fit[i],i,w):`<tr><td><b>Week ${w.week}</b><div class="sm mute">${wkDates(w)}</div></td><td colspan="3" class="mute">Empty. It will be filled with revision.</td></tr>`}).join('')+W.fit.slice(n).map((u,j)=>line(u,n+j,null)).join('');
+  return `<div class="card"><h3>${esc(W.subject)} · Semester ${esc(W.semester)} · ${esc(term.label)}</h3>
+    <div class="fitbar"><div><b>${W.units.length}</b><span>weeks in the existing SOW</span></div><i>→</i><div><b>${n}</b><span>teaching weeks this term</span></div></div>
+    ${over>0?`<p style="color:var(--terra);font-weight:600;margin:10px 0">${over} week${over>1?'s do':' does'} not fit. Merge weeks yourself, or let the system join repeated weeks first (IRP, exam, revision), then weeks on the same topic.</p>`
+     :add?`<p style="margin:10px 0">${add} extra week${add>1?'s':''} this term, added as revision. Use ↑ and ↓ to move ${add>1?'them':'it'}, or change the topic in the next step.</p>`:'<p style="margin:10px 0">Every week has a place. Check the breaks fall where you expect.</p>'}
+    <div style="display:flex;gap:8px;flex-wrap:wrap">${over>0?'<button class="btn amb" id="f_auto">Fit automatically</button>':''}<button class="btn sm" id="f_reset">Start again from the existing SOW</button></div></div>
+   <div class="scroll" style="margin-top:14px"><table class="stack"><thead><tr><th>New week</th><th>Topic</th><th>Was</th><th>Change</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+function bindFit(V){
+  const term=S.terms.find(t=>t.id===W.termId),n=newTeach(term).length,F=W.fit,on=(a,f)=>V.querySelectorAll(`[data-${a}]`).forEach(b=>b.onclick=()=>{f(+b.dataset[a]);const y=scrollY;render();requestAnimationFrame(()=>scrollTo(0,y))});
+  on('fu',i=>{[F[i-1],F[i]]=[F[i],F[i-1]]});on('fd',i=>{[F[i+1],F[i]]=[F[i],F[i+1]]});on('fm',i=>{F.splice(i,2,joinUnits(F[i],F[i+1]))});
+  on('fa',i=>{F.splice(i+1,0,{topic:'Revision',sub:'Revision and past-paper practice',det:[],strat:'',note:'',added:true})});on('fx',i=>{F.splice(i,1)});
+  if($('#f_auto')) $('#f_auto').onclick=()=>{W.fit=fitUnits(F,n);toast('Done. Check the merged weeks.',3500);render()};
+  $('#f_reset').onclick=()=>{W.fit=prepUnits(W.units,term,W.semester);render()};
+}
 async function vSow(){
-  if(!W){W=newW();wStep=1}
-  const steps=[['1','Subject & level'],['2','Syllabus topics'],['3','Allocate'],['4','Calendar'],['5','Generate & publish']];
+  if(!W) return vSowStart();
+  const seq=seqOf(W),at=seq.indexOf(wStep),upd=W.mode==='update';
   let body='';
+  if(wStep===11) body=bodyOld(); else if(wStep===13){await ensureCal();body=bodyFit()} else
   if(wStep===1){
     const us=unitsOf(W.department);if(!W.ib&&us.length&&!us.includes(W.unit)&&!W.id) W.unit=us.includes(S.me.unit)?S.me.unit:us[0];
     const subs=S.subjects.filter(s=>s.department===W.department&&(!W.unit||s.unit===W.unit)&&s.programme===W.programme);
@@ -1004,16 +1398,17 @@ async function vSow(){
   } else {
     await ensureCal();
     const term=S.terms.find(t=>t.id===W.termId);
-    if(!W.rows.length&&term){W.rows=buildRows(W.topics,W.semester,term,[],W);W.left=W.rows.left}
-    body=`<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><div><b>${esc(W.subject)}</b> · Year ${W.year} · Semester ${esc(W.semester)} · ${esc(term?term.label:'')}</div><button class="btn sm" id="w_regen">Regenerate from allocation</button></div>${W.left?`<p class="sm" style="color:var(--terra);font-weight:600;margin:8px 0 0">${W.left} week${W.left>1?'s':''} of topics did not fit into this term. Go back to Allocate and move them to another semester.</p>`:''}</div>
+    if(!upd&&!W.rows.length&&term){W.rows=buildRows(W.topics,W.semester,term,[],W);W.left=W.rows.left}
+    const hasDet=W.rows.some(r=>(r.det||[]).length);
+    body=`<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><div><b>${esc(W.subject)}</b> · Year ${W.year} · Semester ${esc(W.semester)} · ${esc(term?term.label:'')}</div>${upd?'':'<button class="btn sm" id="w_regen">Regenerate from allocation</button>'}</div>${W.left?`<p class="sm" style="color:var(--terra);font-weight:600;margin:8px 0 0">${W.left} week${W.left>1?'s':''} of topics did not fit into this term. Go back to Allocate and move them to another semester.</p>`:''}</div>
      <div class="card" style="margin-top:14px"><h3>Suggest Topic Learning Outcomes with AI</h3><p class="sm mute" style="margin-top:0">One prompt for every week. Paste the table the AI gives back.</p>
       ${aiButtons('tlo')}<textarea id="w_tlo" placeholder="Paste the TLO table from the AI here…" style="min-height:80px"></textarea><button class="btn amb" id="w_tloread" style="width:100%;margin-top:8px">Fill in TLOs</button></div>
-     <div class="scroll" style="margin-top:14px"><table class="stack"><thead><tr><th>Week</th><th>Dates</th><th>Topic</th><th>Sub-topic</th><th>Topic Learning Outcomes</th></tr></thead><tbody>
-     ${W.rows.map((r,i)=>r.special?`<tr class="special"><td>—</td><td>${wkDates(r)}</td><td colspan="3">${esc(r.special)}</td></tr>`:`<tr><td>${r.week}</td><td>${wkDates(r)}${r.remark?`<div class="sm" style="color:var(--terra)">${esc(r.remark)}</div>`:''}</td><td><input value="${esc(r.topic)}" data-r="${i}|topic"></td><td><textarea data-r="${i}|sub" style="min-height:60px">${esc(r.sub)}</textarea></td><td><textarea data-r="${i}|tlo" style="min-height:90px" placeholder="One TLO per line">${esc((r.tlo||[]).join('\n'))}</textarea></td></tr>`).join('')}</tbody></table></div>`;
+     <div class="scroll" style="margin-top:14px"><table class="stack"><thead><tr><th>Week</th><th>Dates</th><th>Topic</th><th>Sub-topic</th>${hasDet?'<th>Supporting details</th>':''}<th>Topic Learning Outcomes</th></tr></thead><tbody>
+     ${W.rows.map((r,i)=>r.special?`<tr class="special"><td>—</td><td>${wkDates(r)}</td><td colspan="${hasDet?4:3}">${esc(r.special)}</td></tr>`:`<tr><td>${r.week}</td><td>${wkDates(r)}${r.remark?`<div class="sm" style="color:var(--terra)">${esc(r.remark)}</div>`:''}</td><td><textarea data-r="${i}|topic" style="min-height:60px">${esc(r.topic)}</textarea></td><td><textarea data-r="${i}|sub" style="min-height:60px">${esc(r.sub)}</textarea></td>${hasDet?`<td><textarea data-r="${i}|det" style="min-height:90px">${esc((r.det||[]).join('\n'))}</textarea></td>`:''}<td><textarea data-r="${i}|tlo" style="min-height:90px" placeholder="One TLO per line">${esc((r.tlo||[]).join('\n'))}</textarea></td></tr>`).join('')}</tbody></table></div>`;
   }
-  $('#view').innerHTML=`<div class="ptitle"><h2>${W.id?'Edit scheme of work':'Scheme of Work Generator'}</h2><span class="pill">Subject Coordinator · Year ${W.year}</span></div>
-   <div class="steps">${steps.map(([k,l])=>`<button data-step="${k}" class="${String(wStep)===k?'on':+k<wStep?'done':''}"><i>${+k<wStep?'✓':k}</i>${l}</button>`).join('')}</div>${body}
-   <div class="navrow">${wStep>1?`<button class="btn" data-step="${wStep-1}">← Back</button>`:'<span></span>'}${wStep<5?`<button class="btn pri" id="w_next">Next →</button>`:`<span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="w_word">Download Word</button><button class="btn amb" id="w_pub">${W.id?'Save changes':'Save &amp; publish'}</button></span>`}</div>`;
+  $('#view').innerHTML=`<div class="ptitle"><h2>${W.id?'Edit scheme of work':upd?'Update an existing scheme of work':'Create a new scheme of work'}</h2><span class="pill">Subject Coordinator · Year ${W.year}</span></div>
+   <div class="steps">${seq.map((k,i)=>`<button data-step="${k}" class="${i===at?'on':i<at?'done':''}"><i>${i<at?'✓':i+1}</i>${STEPN[k]}</button>`).join('')}</div>${body}
+   <div class="navrow">${at>0?`<button class="btn" data-step="${seq[at-1]}">← Back</button>`:W.id?'<span></span>':'<button class="btn" data-go="sow">← Back</button>'}${wStep!==5?`<button class="btn pri" id="w_next">Next →</button>`:`<span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="w_word">Download Word</button><button class="btn amb" id="w_pub">${W.id?'Save changes':'Save &amp; publish'}</button></span>`}</div>`;
   bindW();
 }
 function collectW1(){if($('#w_dept')){W.department=$('#w_dept').value;W.unit=clean($('#w_unit').value).toUpperCase()}const sj=$('#w_subj');if(sj)W.subject=clean(sj.value).toUpperCase();W.clo=lines($('#w_clo').value);W.refs=lines($('#w_refs').value);W.evaluation=lines($('#w_eval').value);W.resources=lines($('#w_res').value);const p=$('#w_per');if(p)W.periods=Math.max(1,Math.min(10,+p.value||PERIODS[W.level]))}
@@ -1032,16 +1427,18 @@ function collectW4(){W.batch=clean($('#w_batch').value);W.room=clean($('#w_room'
 async function leaveStep(to){
   if(wStep===1){collectW1();if(!W.subject||!W.unit)throw new Error('Choose a subject first, and fill in the unit.');
     S.subjects=await api('saveSubject',{subject:W.subject,programme:W.programme,department:W.department,unit:W.unit,clo:W.clo,refs:W.refs,info:{evaluation:W.evaluation,resources:W.resources}});
-    if(!W.topics){const syl=await api('getSyllabus',{subject:W.subject});W.topics=syl.topics||[];if(!W.topics.length&&W.ib)W.topics=ibTopics(W.ib,W.level,W.periods)}}
+    if(W.mode!=='update'&&!W.topics){const syl=await api('getSyllabus',{subject:W.subject});W.topics=syl.topics||[];if(!W.topics.length&&W.ib)W.topics=ibTopics(W.ib,W.level,W.periods)}}
   if(wStep===2||wStep===3){if(to>2&&!W.topics.length)throw new Error('Add at least one topic first.');await api('saveSyllabus',{subject:W.subject,topics:W.topics})}
   if(wStep===4) collectW4();
-  if(to===5&&wStep!==5) W.rows=[];
+  if(W.mode==='update') await leaveUpdate(to); else if(to===5&&wStep!==5) W.rows=[];
   wStep=to;render();window.scrollTo(0,0);
 }
 function bindW(){
   const V=$('#view');
-  V.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>{const to=+b.dataset.step;if(to>wStep+1&&!W.id)return toast('Finish the steps in order.');run(b,()=>leaveStep(to))});
-  const nx=$('#w_next');if(nx) nx.onclick=()=>run(nx,()=>leaveStep(wStep+1));
+  V.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>{const to=+b.dataset.step,q=seqOf(W);if(q.indexOf(to)>q.indexOf(wStep)+1&&!W.id)return toast('Finish the steps in order.');run(b,()=>leaveStep(to))});
+  const nx=$('#w_next');if(nx) nx.onclick=()=>run(nx,()=>{const q=seqOf(W);return leaveStep(q[q.indexOf(wStep)+1])});
+  if(wStep===11) bindOld(V);
+  if(wStep===13) bindFit(V);
   if(wStep===1){
     V.querySelectorAll('[data-prog]').forEach(b=>b.onclick=()=>{collectW1();if(W.programme===b.dataset.prog)return;W.programme=b.dataset.prog;Object.assign(W,{ib:'',unit:'',subject:'',topics:null,clo:[],refs:[],evaluation:[],resources:[]});render()});
     if($('#w_dept')) $('#w_dept').onchange=()=>{collectW1();render()};
@@ -1073,13 +1470,16 @@ function bindW(){
   }
   if(wStep===5){
     bindAI(V.querySelector('[data-aigroup="tlo"]'),()=>tloPrompt(W.subject,W.rows));
-    V.querySelectorAll('[data-r]').forEach(el=>el.oninput=()=>{const [i,k]=el.dataset.r.split('|');W.rows[i][k]=k==='tlo'?lines(el.value):el.value});
-    $('#w_regen').onclick=()=>{const term=S.terms.find(t=>t.id===W.termId);if(term){W.rows=buildRows(W.topics,W.semester,term,W.rows,W);W.left=W.rows.left;toast('Regenerated. TLOs kept where the week and topic are the same.');render()}};
+    V.querySelectorAll('[data-r]').forEach(el=>el.oninput=()=>{const [i,k]=el.dataset.r.split('|');W.rows[i][k]=k==='tlo'||k==='det'?lines(el.value):el.value});
+    if($('#w_regen')) $('#w_regen').onclick=()=>{const term=S.terms.find(t=>t.id===W.termId);if(term){W.rows=buildRows(W.topics,W.semester,term,W.rows,W);W.left=W.rows.left;toast('Regenerated. TLOs kept where the week and topic are the same.');render()}};
     $('#w_tloread').onclick=()=>{const R=parsePasted($('#w_tlo').value);if(!R)return toast('No table recognised.');let n=0;
       for(const r of R){const w=parseInt(String(r[0]).replace(/\D/g,''));const row=W.rows.find(x=>x.week===w);if(row&&r.length>1){row.tlo=r.slice(1).filter(Boolean);n++}}toast(`TLOs filled in for ${n} weeks.`);render()};
-    const rec=()=>{const t=S.terms.find(x=>x.id===W.termId);return {id:W.id,subject:W.subject,programme:W.programme,department:W.department,unit:W.unit,year:String(W.year),semester:W.semester,batch:W.batch,termId:W.termId,termLabel:t?t.label:'',rows:W.rows,info:{level:W.level,periods:W.periods,teachers:W.teachers,room:W.room,reflect:W.reflect,rev:W.rev,last:W.last}}};
+    const rec=()=>{const t=S.terms.find(x=>x.id===W.termId);return {id:W.id,subject:W.subject,programme:W.programme,department:W.department,unit:W.unit,year:String(W.year),semester:W.semester,batch:W.batch,termId:W.termId,termLabel:t?t.label:'',rows:W.rows,info:{level:W.level,periods:W.periods,teachers:W.teachers,room:W.room,reflect:W.reflect,rev:W.rev,last:W.last,mode:W.mode||''}}};
     $('#w_word').onclick=()=>sowDocx(Object.assign(rec(),{coordinatorName:S.me.name}),subjOf(W.subject));
-    $('#w_pub').onclick=e=>run(e.target,async()=>{const r=await api('saveSOW',rec());W.id=r.id;toast(`Published. Every ${W.subject} lecturer with a Year ${W.year} class can now use it.`,4500);L={sowId:r.id};W=null;go('sowview')});
+    $('#w_pub').onclick=e=>run(e.target,async()=>{
+      if(!W.id){const x=rec(),dup=(await api('listSOW',{})).find(s=>s.subject===x.subject&&String(s.year)===x.year&&String(s.semester)===String(x.semester)&&s.termId===x.termId);
+        if(dup&&!confirm(`${x.subject} Semester ${x.semester} for ${x.termLabel} is already published by ${dup.coordinatorName}. Replace it with this one?`))return}
+      const r=await api('saveSOW',rec());W.id=r.id;toast(`Published. Every ${W.subject} lecturer with a Year ${W.year} class can now use it.`,4500);L={sowId:r.id};W=null;go('sowview')});
   }
 }
 
@@ -1176,8 +1576,9 @@ function bindTT(V){
 }
 let ASC=null;
 function loadScript(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error('Could not load the PDF reader. Check your internet connection.'));document.head.append(s)})}
+async function loadPdfJs(){if(!window.pdfjsLib){await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js');await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');try{pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'}catch(e){}}}
 async function pdfPages(file){
-  if(!window.pdfjsLib){await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js');await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');try{pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'}catch(e){}}
+  await loadPdfJs();
   const doc=await pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise, pages=[];
   for(let p=1;p<=doc.numPages;p++){const pg=await doc.getPage(p),tc=await pg.getTextContent();pages.push({items:tc.items.map(i=>({str:i.str,x:i.transform[4],y:i.transform[5],w:i.width,h:i.height}))})}
   return pages;
