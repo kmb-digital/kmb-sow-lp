@@ -266,6 +266,12 @@ function parsePasted(txt){
 
 /* ================= KMB CALENDAR → TERMS ================= */
 const SPECIAL=/break|cuti|action week|independent|peperiksaan|exam|study leave|revision week/i;
+/* a numbered week can still have no classes for one year group, e.g. "INDEPENDENT STUDY WEEK FOR Y2" */
+const NOCLASS=/independent (study|learning)|action week|study leave|study week/i;
+function yearOf(title){const m=String(title).match(/\bY(?:EA)?R?\s?([12])\b/i);return m?+m[1]:0}
+/* the term as one year group sees it */
+function yearTerm(t,year){if(!t)return t;const weeks=t.weeks.map(w=>{const x=(w.noclass||[]).find(n=>!yearOf(n)||yearOf(n)===+year);return x?{mula:w.mula,special:x}:w}),T=weeks.filter(w=>w.week);
+  return Object.assign({},t,{weeks,teach:T.length,irp:t.irpDate?T.filter(w=>addD(w.mula,4)<t.irpDate).length:0})}
 const IRP=/\bIRP\b|intensive revision/i;
 function terms(cal){
   const W=[...(cal.minggu||[])].filter(w=>w.mula&&/^\d+$/.test(String(w.minggu))).sort((a,b)=>a.mula.localeCompare(b.mula));
@@ -275,7 +281,7 @@ function terms(cal){
     const end=ti+1<starts.length?starts[ti+1]:addD(W[W.length-1].mula,35), wk=[]; let last=st;
     for(let mon=st;mon<end;mon=addD(mon,7)){
       const fri=addD(mon,4), num=W.find(w=>w.mula===mon), ev=(cal.acara||[]).filter(a=>a.mula<=fri&&(a.tamat||a.mula)>=mon);
-      if(num){last=mon;wk.push({mula:mon,week:+num.minggu,rot:num.putaran||'',remark:ev.filter(a=>a.kat==='cuti'&&!SPECIAL.test(a.tajuk)).map(a=>`${a.tajuk} (${shortD(a.mula)})`).join('; ')})}
+      if(num){last=mon;wk.push({mula:mon,week:+num.minggu,noclass:ev.filter(a=>NOCLASS.test(a.tajuk)&&a.mula<=addD(mon,1)&&(a.tamat||a.mula)>=addD(mon,3)).map(a=>a.tajuk),rot:num.putaran||'',remark:ev.filter(a=>a.kat==='cuti'&&!SPECIAL.test(a.tajuk)).map(a=>`${a.tajuk} (${shortD(a.mula)})`).join('; ')})}
       else{const sp=ev.find(a=>SPECIAL.test(a.tajuk));if(sp&&mon<=addD(last,42)) wk.push({mula:mon,special:sp.tajuk})}
     }
     while(wk.length&&!wk[wk.length-1].week&&!wk[wk.length-1].special) wk.pop();
@@ -283,7 +289,7 @@ function terms(cal){
     const a=isoD(st), b=isoD(wk[wk.length-1].mula);
     // Semester 4 teaching stops when the Intensive Revision Programme (IRP) starts
     const irp=(cal.acara||[]).filter(x=>IRP.test(x.tajuk)&&!/briefing|taklimat|meeting|mesyuarat/i.test(x.tajuk)&&x.mula>=st&&x.mula<end).map(x=>x.mula).sort()[0];
-    out.push({id:st,label:`${MON[a.getMonth()].slice(0,3)}–${MON[b.getMonth()].slice(0,3)} ${a.getFullYear()}`,weeks:wk,teach:wk.filter(w=>w.week).length,irp:irp?wk.filter(w=>w.week&&addD(w.mula,4)<irp).length:0});
+    out.push({id:st,label:`${MON[a.getMonth()].slice(0,3)}–${MON[b.getMonth()].slice(0,3)} ${a.getFullYear()}`,weeks:wk,teach:wk.filter(w=>w.week).length,irpDate:irp||''});
   });
   return out;
 }
@@ -491,9 +497,9 @@ function buildRows(topics,sem,term,oldRows,opt={}){
   return rows;
 }
 /* the same term, cut after teaching week n */
-function cutTerm(t,n){let k=0,end=t.weeks.length;for(let i=0;i<t.weeks.length;i++)if(t.weeks[i].week&&++k===n){end=i+1;break}return Object.assign({},t,{weeks:t.weeks.slice(0,end),teach:Math.min(n,t.teach)})}
+function cutTerm(t,n){let k=0,end=t.weeks.length;for(let i=0;i<t.weeks.length;i++)if(t.weeks[i].week&&++k===n){end=i+1;while(n===t.irp&&end<t.weeks.length&&t.weeks[end].special&&t.weeks[end].mula<t.irpDate)end++;break}return Object.assign({},t,{weeks:t.weeks.slice(0,end),teach:Math.min(n,t.teach)})}
 /* teaching weeks per semester (1–4) from the calendar: January terms are even semesters, June terms odd */
-function semCaps(terms){const j=terms.find(t=>isoD(t.id).getMonth()<5),u=terms.find(t=>isoD(t.id).getMonth()>=5);return [u,j,u,j].map(t=>t?t.teach:15)}
+function semCaps(terms){const j=terms.find(t=>isoD(t.id).getMonth()<5),u=terms.find(t=>isoD(t.id).getMonth()>=5);return [u,j,u,j].map((t,i)=>t?yearTerm(t,i<2?1:2).teach:15)}
 function sylPrompt(subject){return `I am attaching the syllabus (subject guide) for ${subject}, taught at Kolej MARA Banting over 4 semesters (2 years).
 List every topic a teacher must teach, in teaching order, as ONE Markdown table and nothing else:
 
@@ -1041,7 +1047,7 @@ const Mock = {
       SOW:[], Plans:[],
       Timetables:[{staffNo:'100234',classes:[{cls:'S25AB',size:11,year:2},{cls:'S25F',size:4,year:2}],slots:[{day:1,s:'11:00',e:'11:50',cls:'S25AB'},{day:4,s:'11:50',e:'13:30',cls:'S25AB'},{day:2,s:'11:50',e:'13:30',cls:'S25F'},{day:4,s:'08:50',e:'09:40',cls:'S25F'}]}]};
     const T=terms(CAL_DEMO), jan=T[0];
-    const mk=(subj,syl,year,sem,batch,by,name,id)=>{const s=d.Subjects.find(x=>x.subject===subj);const rows=buildRows(syl,sem,sem==='4'&&jan.irp?cutTerm(jan,jan.irp):jan,[]);
+    const mk=(subj,syl,year,sem,batch,by,name,id)=>{const s=d.Subjects.find(x=>x.subject===subj);const rows=buildRows(syl,sem,sem==='4'&&jan.irpDate?cutTerm(yearTerm(jan,2),yearTerm(jan,2).irp):jan,[]);
       return {id,subject:subj,programme:s.programme,department:s.department,unit:s.unit,year:String(year),semester:sem,batch,termId:jan.id,termLabel:jan.label,rows,coordinatorNo:by,coordinatorName:name,info:{level:/HL$/.test(subj)?'HL':'SL',periods:/HL$/.test(subj)?5:3,teachers:[name],room:''},status:'Published',publishedAt:'2026-12-20 10:15',updatedAt:'2026-12-20 10:15'}};
     const ds4=mk('DIGITAL SOCIETY SL',DS_SYL,2,'4','2025–2027','100234','SURYANI BINTI SULONG','sow-ds-y2');
     const tl={'Paper 1 and Paper 2 preparation':['Analyse unseen sources using the Paper 1 command terms','Construct a structured extended response linking concepts, content and contexts','Evaluate their own answers against the markbands']};
@@ -1235,8 +1241,9 @@ function vSowStart(){
 const isSem4=()=>String(W.semester)==='4'&&W.programme==='IB';
 const oldUnits=()=>W.units?(isSem4()?beforeIRP(W.units):W.units):[];
 function stopWeek(t){const max=t?t.teach:20,old=W.units?beforeIRP(W.units).length:0;return Math.min(max,W.stop||(t&&t.irp)||(W.units&&old<W.units.length?old:0)||8)}
-function curTerm(){const t=S.terms.find(x=>x.id===W.termId);return t&&isSem4()?cutTerm(t,stopWeek(t)):t}
-function caps4(){const c=semCaps(S.terms);if(W.programme==='IB'){const t=S.terms.find(x=>isoD(x.id).getMonth()<5);c[3]=Math.min(c[3],stopWeek(t))}return c}
+const fullTerm=()=>yearTerm(S.terms.find(x=>x.id===W.termId),+W.semester>2?2:1);
+function curTerm(){const t=fullTerm();return t&&isSem4()?cutTerm(t,stopWeek(t)):t}
+function caps4(){const c=semCaps(S.terms);if(W.programme==='IB'){const t=yearTerm(S.terms.find(x=>isoD(x.id).getMonth()<5),2);c[3]=Math.min(c[3],stopWeek(t))}return c}
 /* ---------- step: read the existing SOW ---------- */
 function bodyOld(){
   const sc=W.src,ok=W.units&&W.units.length;
@@ -1401,7 +1408,7 @@ async function vSow(){
     await ensureCal();
     if(!W.termId&&S.terms[0]) W.termId=S.terms[0].id;
     if(W.termId&&!W.semester) W.semester=semFor(W.termId,W.year);
-    const term=curTerm(),full=S.terms.find(t=>t.id===W.termId);
+    const term=curTerm(),full=fullTerm();
     body=`<div class="card"><h3>Teaching weeks from the KMB Calendar</h3>${DEMO?'<p class="sm" style="color:var(--terra);font-weight:600;margin-top:0">Preview: sample calendar in the same shape as the KMB Calendar. The live system reads it directly.</p>':''}
      <div class="grid2"><div><label class="f" for="w_term">Term</label><select id="w_term">${S.terms.map(t=>`<option value="${t.id}" ${t.id===W.termId?'selected':''}>${t.label} · ${t.teach} teaching weeks</option>`).join('')}</select></div>
      <div><label class="f" for="w_sem">Semester</label><select id="w_sem">${['1','2','3','4'].map(s=>`<option value="${s}" ${s===String(W.semester)?'selected':''}>Semester ${s} (Year ${+s>2?2:1})</option>`).join('')}</select><div class="hint">Usually Semester 2 or 4 for January terms, and 1 or 3 for June terms.</div></div>
@@ -1490,7 +1497,7 @@ function bindW(){
     if($('#w_regen')) $('#w_regen').onclick=()=>{const term=curTerm();if(term){W.rows=buildRows(W.topics,W.semester,term,W.rows,W);W.left=W.rows.left;toast('Regenerated. TLOs kept where the week and topic are the same.');render()}};
     $('#w_tloread').onclick=()=>{const R=parsePasted($('#w_tlo').value);if(!R)return toast('No table recognised.');let n=0;
       for(const r of R){const w=parseInt(String(r[0]).replace(/\D/g,''));const row=W.rows.find(x=>x.week===w);if(row&&r.length>1){row.tlo=r.slice(1).filter(Boolean);n++}}toast(`TLOs filled in for ${n} weeks.`);render()};
-    const rec=()=>{const t=curTerm();return {id:W.id,subject:W.subject,programme:W.programme,department:W.department,unit:W.unit,year:String(W.year),semester:W.semester,batch:W.batch,termId:W.termId,termLabel:t?t.label:'',rows:W.rows,info:{level:W.level,periods:W.periods,teachers:W.teachers,room:W.room,reflect:W.reflect,rev:W.rev,last:W.last,mode:W.mode||'',stop:isSem4()?stopWeek(S.terms.find(t=>t.id===W.termId)):''}}};
+    const rec=()=>{const t=curTerm();return {id:W.id,subject:W.subject,programme:W.programme,department:W.department,unit:W.unit,year:String(W.year),semester:W.semester,batch:W.batch,termId:W.termId,termLabel:t?t.label:'',rows:W.rows,info:{level:W.level,periods:W.periods,teachers:W.teachers,room:W.room,reflect:W.reflect,rev:W.rev,last:W.last,mode:W.mode||'',stop:isSem4()?stopWeek(fullTerm()):''}}};
     $('#w_word').onclick=()=>sowDocx(Object.assign(rec(),{coordinatorName:S.me.name}),subjOf(W.subject));
     $('#w_pub').onclick=e=>run(e.target,async()=>{
       if(!W.id){const x=rec(),dup=(await api('listSOW',{})).find(s=>s.subject===x.subject&&String(s.year)===x.year&&String(s.semester)===String(x.semester)&&s.termId===x.termId);
